@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#061440">
+
+    <title>Master Admin Login</title>
+
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+
+    <!-- Tailwind CSS (Play CDN). For production, build Tailwind locally with the CLI. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Arial', 'sans-serif'] },
+                    colors: {
+                        navy: { 900: '#040d2e', 800: '#061440', 700: '#0a1f6b', 600: '#0d2a86' },
+                        peri: { DEFAULT: '#8fa3e8', soft: '#b9c6f5' }
+                    },
+                    boxShadow: {
+                        glass: '0 25px 70px rgba(2,8,40,0.6), 0 0 60px rgba(143,163,232,0.12), inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 rgba(255,255,255,0.08)',
+                        glow: '0 0 28px rgba(143,163,232,0.45), inset 0 0 14px rgba(143,163,232,0.25)'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body { font-family: Arial, sans-serif; }
+
+        body {
+            background: linear-gradient(135deg, #040d2e, #0a1f6b 55%, #0d2a86);
+            background-size: 200% 200%;
+            animation: bgShift 18s ease-in-out infinite;
+        }
+
+        @keyframes bgShift {
+            0%, 100% { background-position: 0% 50%; }
+            50%      { background-position: 100% 50%; }
+        }
+
+        /* Big faded brand word */
+        body::after {
+            content: "Cybexel Admin";
+            position: fixed;
+            left: 50%;
+            bottom: -6vw;
+            transform: translateX(-50%);
+            font-weight: 700;
+            font-size: clamp(90px, 22vw, 340px);
+            color: rgba(143, 163, 232, 0.12);
+            white-space: nowrap;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* ===== LIQUID GLASS ===== */
+        .glass {
+            position: relative;
+            background: linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.10));
+            -webkit-backdrop-filter: blur(26px) saturate(180%);
+                    backdrop-filter: blur(26px) saturate(180%);
+            border: 1px solid rgba(255,255,255,0.22);
+        }
+        .glass::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            background: radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,0.22), transparent 45%);
+            pointer-events: none;
+        }
+        .glass > * { position: relative; }
+
+        /* neon top edge on the card */
+        .neon-edge::after {
+            content: "";
+            position: absolute;
+            top: 0; left: 12%; right: 12%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #8fa3e8, #fff, #8fa3e8, transparent);
+            box-shadow: 0 0 16px rgba(143,163,232,0.45);
+        }
+
+        /* input focus glow */
+        .field:focus-within {
+            border-color: #8fa3e8;
+            box-shadow: 0 0 0 3px rgba(143,163,232,0.2), 0 0 22px rgba(143,163,232,0.45);
+        }
+
+        /* keep autofill dark instead of white */
+        input:-webkit-autofill {
+            -webkit-text-fill-color: #fff;
+            -webkit-box-shadow: 0 0 0 1000px #0a1f6b inset;
+            transition: background-color 9999s ease-in-out 0s;
+        }
+
+        /* button shine */
+        .btn-shine::after {
+            content: "";
+            position: absolute;
+            top: 0; left: -120%;
+            width: 60%; height: 100%;
+            background: linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent);
+            transition: left .6s;
+        }
+        .btn-shine:hover::after { left: 140%; }
+
+        /* ===== REALISTIC SNOW ===== */
+        #snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+
+        .flake {
+            position: absolute;
+            top: 0; left: 0;
+            will-change: transform;
+        }
+
+        /* soft, feathered flake (not a hard circle) */
+        .flake i {
+            display: block;
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 50% 50%,
+                rgba(255,255,255,1) 0%,
+                rgba(255,255,255,0.85) 35%,
+                rgba(255,255,255,0.25) 70%,
+                rgba(255,255,255,0) 100%);
+            will-change: transform;
+        }
+
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            .glass { background: rgba(10, 31, 107, 0.92); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+    </style>
+</head>
+
+<body class="relative flex min-h-dvh items-start justify-center overflow-x-hidden px-4 pb-6 pt-[8vh]
+             text-white antialiased sm:items-center sm:p-5">
+
+    <!-- Glow blobs -->
+    <div class="pointer-events-none fixed -left-24 -top-24 h-96 w-96 rounded-full bg-[#2446c8] opacity-55 blur-[100px]"></div>
+    <div class="pointer-events-none fixed -bottom-24 -right-20 h-80 w-80 rounded-full bg-peri opacity-30 blur-[100px]"></div>
+
+    <!-- Snow (filled by GSAP) -->
+    <div id="snow" aria-hidden="true"></div>
+
+    <div class="relative z-10 w-full max-w-[430px]">
+
+        <!-- LOGIN CARD -->
+        <div class="glass neon-edge overflow-hidden rounded-[2rem] px-6 py-8 shadow-glass sm:px-9 sm:py-10">
+
+            <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-peri/50 bg-peri/15 text-[27px] shadow-glow">
+                <i class="fas fa-user-shield"></i>
+            </div>
+
+            <h2 class="mb-2 text-center text-2xl font-bold">Master Admin</h2>
+
+            <p class="mb-8 text-center text-sm text-white/65">
+                Sign in to access the administration panel
+            </p>
+
+            <!-- DJANGO MESSAGES -->
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="mb-4 flex items-start gap-2 rounded-2xl border border-red-300/50 bg-red-500/20 px-4 py-2.5 text-sm text-red-100">
+                        <i class="fas fa-circle-exclamation mt-0.5"></i>
+                        <span>{{ message }}</span>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <!-- LOGIN FORM -->
+            <form method="POST" autocomplete="on">
+
+                {% csrf_token %}
+
+                <div class="mb-4">
+                    <label for="username" class="mb-1.5 block text-[13px] font-bold text-peri">Username</label>
+                    <div class="field flex items-center overflow-hidden rounded-2xl border border-white/20 bg-navy-900/55 transition">
+                        <span class="pl-4 pr-2 text-peri"><i class="fas fa-user"></i></span>
+                        <input
+                            type="text"
+                            name="username"
+                            id="username"
+                            placeholder="Enter username"
+                            autocomplete="username"
+                            required
+                            autofocus
+                            class="h-12 w-full bg-transparent px-2 text-[15px] text-white placeholder-white/40 outline-none"
+                        >
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <label for="password" class="mb-1.5 block text-[13px] font-bold text-peri">Password</label>
+                    <div class="field flex items-center overflow-hidden rounded-2xl border border-white/20 bg-navy-900/55 transition">
+                        <span class="pl-4 pr-2 text-peri"><i class="fas fa-lock"></i></span>
+                        <input
+                            type="password"
+                            name="password"
+                            id="password"
+                            placeholder="Enter password"
+                            autocomplete="current-password"
+                            required
+                            class="h-12 w-full bg-transparent px-2 text-[15px] text-white placeholder-white/40 outline-none"
+                        >
+                        <button
+                            type="button"
+                            onclick="togglePassword()"
+                            aria-label="Show or hide password"
+                            class="px-4 text-peri transition hover:text-white"
+                        >
+                            <i class="fas fa-eye" id="eyeIcon"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit"
+                        class="btn-shine relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-full
+                               border border-white/35 bg-gradient-to-br from-[#2446c8] to-navy-600 text-[15px] font-semibold
+                               shadow-[0_8px_26px_rgba(36,70,200,0.5)] transition duration-200
+                               hover:-translate-y-0.5 hover:shadow-[0_12px_34px_rgba(143,163,232,0.55)] active:translate-y-0">
+                    Sign In
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+
+            </form>
+
+            <div class="mt-6 text-center text-xs text-white/65">
+                <i class="fas fa-shield-alt mr-1"></i>
+                Restricted access · Authorized superusers only
+            </div>
+
+        </div>
+
+        <!-- Footer pill -->
+        <div class="glass mt-5 rounded-full px-5 py-3 text-center text-xs text-white">
+            © {% now "Y" %} Master Admin. All rights reserved.
+        </div>
+
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+    <script>
+        function togglePassword() {
+            const password = document.getElementById("password");
+            const eyeIcon = document.getElementById("eyeIcon");
+
+            if (password.type === "password") {
+                password.type = "text";
+                eyeIcon.classList.remove("fa-eye");
+                eyeIcon.classList.add("fa-eye-slash");
+            } else {
+                password.type = "password";
+                eyeIcon.classList.remove("fa-eye-slash");
+                eyeIcon.classList.add("fa-eye");
+            }
+        }
+
+        /* ===== REALISTIC SNOWFALL (GSAP) =====
+           - 3 depth layers: far (small, slow, faint) -> near (big, fast, blurred)
+           - soft feathered flakes
+           - steady wind drift + natural swaying, endless loop              */
+        (function () {
+            const container = document.getElementById("snow");
+            if (!container || typeof gsap === "undefined") return;
+
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const rand = (min, max) => Math.random() * (max - min) + min;
+            let flakes = [], resizeTimer;
+
+            // [share of flakes, size range, opacity range, fall duration range, blur px, sway range]
+            const LAYERS = [
+                { share: 0.60, size: [2, 4],   op: [0.30, 0.60], dur: [16, 26], blur: 0,   sway: [10, 25] },  // far
+                { share: 0.30, size: [4, 7],   op: [0.45, 0.80], dur: [10, 16], blur: 0.5, sway: [20, 45] },  // middle
+                { share: 0.10, size: [8, 14],  op: [0.45, 0.75], dur: [6, 10],  blur: 2,   sway: [30, 70] }   // near
+            ];
+
+            function buildSnow() {
+                flakes.forEach(f => { gsap.killTweensOf(f); gsap.killTweensOf(f.firstChild); f.remove(); });
+                flakes = [];
+
+                const W = window.innerWidth, H = window.innerHeight;
+                const total = Math.min(170, Math.max(45, Math.round(W / 8)));   // fewer on phones
+                const wind = rand(40, 90);                                        // gentle sideways wind
+
+                LAYERS.forEach(layer => {
+                    const n = Math.round(total * layer.share);
+
+                    for (let i = 0; i < n; i++) {
+                        const size = rand(layer.size[0], layer.size[1]);
+
+                        const flake = document.createElement("div");
+                        flake.className = "flake";
+                        flake.style.width = flake.style.height = size + "px";
+                        flake.style.opacity = rand(layer.op[0], layer.op[1]).toFixed(2);
+                        if (layer.blur) flake.style.filter = "blur(" + layer.blur + "px)";
+
+                        const inner = document.createElement("i");
+                        flake.appendChild(inner);
+                        container.appendChild(flake);
+                        flakes.push(flake);
+
+                        const startX = rand(-wind, W);
+                        const dur = rand(layer.dur[0], layer.dur[1]);
+
+                        if (reduceMotion) {
+                            gsap.set(flake, { x: startX, y: rand(0, H) });
+                            continue;
+                        }
+
+                        // fall + wind drift (outer element)
+                        gsap.fromTo(flake,
+                            { x: startX, y: -30 },
+                            {
+                                x: startX + wind,
+                                y: H + 30,
+                                duration: dur,
+                                ease: "none",
+                                repeat: -1,
+                                delay: -rand(0, dur)          // spread flakes over the whole screen at start
+                            }
+                        );
+
+                        // natural left-right sway (inner element, so it doesn't fight the fall)
+                        gsap.to(inner, {
+                            x: rand(layer.sway[0], layer.sway[1]) * (Math.random() > 0.5 ? 1 : -1),
+                            duration: rand(2, 4.5),
+                            ease: "sine.inOut",
+                            yoyo: true,
+                            repeat: -1,
+                            delay: -rand(0, 3)
+                        });
+                    }
+                });
+            }
+
+            buildSnow();
+
+            window.addEventListener("resize", function () {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(buildSnow, 250);
+            });
+
+            document.addEventListener("visibilitychange", function () {
+                document.hidden ? gsap.globalTimeline.pause() : gsap.globalTimeline.resume();
+            });
+        })();
+    </script>
+
+</body>
+</html>

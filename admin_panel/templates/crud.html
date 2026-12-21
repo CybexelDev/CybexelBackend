@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}Job Master Management{% endblock %}
+
+{% block page_heading %}Job Master Management{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ===== Page-level button system (rounded, glass) ===== */
+    .jm-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+        padding: .6rem 1.1rem; border-radius: 9999px;
+        font-size: .85rem; font-weight: 600; color: #fff; cursor: pointer;
+        border: 1px solid rgba(255,255,255,.3);
+        background: rgba(255,255,255,.08);
+        transition: all .2s ease; text-decoration: none;
+    }
+    .jm-btn:hover { background: rgba(255,255,255,.18); color: #fff; transform: translateY(-1px); }
+
+    .jm-btn-primary {
+        background: linear-gradient(135deg, #2446c8, #0d2a86);
+        box-shadow: 0 8px 24px rgba(36,70,200,.45);
+    }
+    .jm-btn-primary:hover {
+        background: linear-gradient(135deg, #2f55e0, #0d2a86);
+        box-shadow: 0 12px 30px rgba(143,163,232,.5);
+    }
+    .jm-btn-danger  { background: rgba(239,68,68,.22); border-color: rgba(252,165,165,.45); color: #fee2e2; }
+    .jm-btn-danger:hover  { background: rgba(239,68,68,.40); color: #fff; }
+    .jm-btn-edit    { background: rgba(143,163,232,.20); border-color: rgba(143,163,232,.5); color: #dbe3ff; }
+    .jm-btn-edit:hover    { background: rgba(143,163,232,.38); color: #fff; }
+    .jm-btn-sm { padding: .4rem .85rem; font-size: .78rem; }
+
+    /* ===== Master type buttons ===== */
+    .type-btn {
+        display: inline-flex; align-items: center; gap: .5rem;
+        padding: .6rem 1.2rem; border-radius: 9999px;
+        font-size: .85rem; font-weight: 600; color: rgba(255,255,255,.8);
+        border: 1px solid rgba(255,255,255,.22);
+        background: rgba(255,255,255,.06);
+        transition: all .2s ease; text-decoration: none;
+    }
+    .type-btn:hover { background: rgba(255,255,255,.15); color: #fff; transform: translateY(-1px); }
+    .type-btn.selected {
+        color: #fff;
+        background: linear-gradient(135deg, rgba(143,163,232,.45), rgba(36,70,200,.55));
+        border-color: rgba(143,163,232,.8);
+        box-shadow: 0 0 22px rgba(143,163,232,.4), inset 0 1px 0 rgba(255,255,255,.3);
+    }
+
+    /* ===== Modal ===== */
+    .jm-modal {
+        position: fixed; inset: 0; z-index: 60;
+        display: none; align-items: center; justify-content: center; padding: 1rem;
+        background: rgba(4,13,46,.7);
+        -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    }
+    .jm-modal.open { display: flex; }
+    .jm-modal-box {
+        width: 100%; max-width: 30rem; max-height: 90vh; overflow-y: auto;
+        border-radius: 2rem; padding: 1.5rem;
+        animation: jmPop .22s ease-out;
+    }
+    @keyframes jmPop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+
+    /* Django {{ form.as_p }} spacing inside modal */
+    .jm-form p { margin-bottom: 1rem; }
+    .jm-form label { display: block; margin-bottom: .35rem; }
+    .jm-form .helptext, .jm-form small { display: block; margin-top: .3rem; color: rgba(255,255,255,.5); font-size: .72rem; }
+    .jm-form ul.errorlist { list-style: none; padding: 0; margin: 0 0 .4rem; color: #fca5a5; font-size: .78rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+    <!-- ================= PAGE HEADER ================= -->
+    <div class="glass flex flex-col gap-4 rounded-[2rem] p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h4 class="text-xl font-bold">Job Master Management</h4>
+            <p class="mt-1 text-sm text-white/60">Manage all job master data from one place.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'job_master_crud' %}?type={{ selected_type }}" class="jm-btn">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </a>
+            <button type="button" class="jm-btn jm-btn-primary" onclick="openModal('formModal')">
+                <i class="fas fa-plus"></i> Add {{ page_title }}
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= MASTER TYPE BUTTONS ================= -->
+    <div class="glass rounded-[2rem] p-5">
+        <p class="mb-3 text-xs font-bold uppercase tracking-widest text-peri/80">Select Job Master Type</p>
+
+        <div class="flex flex-wrap gap-2">
+            {% for key, item in master_types.items %}
+                <a href="{% url 'job_master_crud' %}?type={{ key }}"
+                   class="type-btn {% if selected_type == key %}selected{% endif %}"
+                   {% if selected_type == key %}aria-current="true"{% endif %}>
+                    {% if selected_type == key %}<i class="fas fa-circle-check"></i>{% endif %}
+                    {{ item.title }}
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ================= RECORD LIST ================= -->
+    <div class="glass rounded-[2rem] p-5">
+
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h5 class="text-lg font-bold">{{ page_title }} List</h5>
+            <span class="rounded-full border border-peri/50 bg-peri/20 px-3 py-1 text-xs font-bold">
+                {{ records.count }} Records
+            </span>
+        </div>
+
+        <!-- SEARCH -->
+        <form method="GET" class="mb-4 flex flex-col gap-2 sm:flex-row">
+            <input type="hidden" name="type" value="{{ selected_type }}">
+
+            <input type="text" name="search"
+                   placeholder="Search {{ page_title }}..."
+                   value="{{ search_query }}">
+
+            <div class="flex shrink-0 gap-2">
+                <button type="submit" class="jm-btn jm-btn-primary">
+                    <i class="fas fa-search"></i> Search
+                </button>
+
+                {% if search_query %}
+                    <a href="{% url 'job_master_crud' %}?type={{ selected_type }}" class="jm-btn">
+                        <i class="fas fa-xmark"></i> Clear
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- TABLE -->
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:70px;">No.</th>
+                        <th>{{ page_title }}</th>
+                        <th style="width:200px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in records %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ record }}</td>
+                            <td>
+                                <div class="flex gap-2">
+
+                                    <!-- EDIT (loads ?edit=pk, modal auto-opens) -->
+                                    <a href="{% url 'job_master_crud' %}?type={{ selected_type }}&edit={{ record.pk }}"
+                                       class="jm-btn jm-btn-edit jm-btn-sm" title="Edit">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </a>
+
+                                    <!-- DELETE (opens confirm modal) -->
+                                    <button type="button"
+                                            class="jm-btn jm-btn-danger jm-btn-sm"
+                                            title="Delete"
+                                            data-id="{{ record.pk }}"
+                                            data-name="{{ record|escapejs }}"
+                                            onclick="openDelete(this)">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>
+
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="3" class="py-8 text-center text-white/50">
+                                No {{ page_title }} records found.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+
+<!-- ================= ADD / EDIT MODAL ================= -->
+<div id="formModal" class="jm-modal" role="dialog" aria-modal="true" aria-labelledby="formModalTitle">
+    <div class="jm-modal-box glass">
+
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <h5 id="formModalTitle" class="text-lg font-bold">
+                {% if edit_record %}Edit {{ page_title }}{% else %}Add {{ page_title }}{% endif %}
+            </h5>
+            <button type="button" class="btn-reset text-white/60 hover:text-white" aria-label="Close"
+                    onclick="closeFormModal()">
+                <i class="fas fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form method="POST" class="jm-form">
+            {% csrf_token %}
+
+            <input type="hidden" name="master_type" value="{{ selected_type }}">
+            <input type="hidden" name="action" value="save">
+
+            {% if edit_record %}
+                <input type="hidden" name="record_id" value="{{ edit_record.pk }}">
+            {% endif %}
+
+            {{ form.as_p }}
+
+            <div class="mt-5 flex flex-wrap justify-end gap-2">
+                <button type="button" class="jm-btn" onclick="closeFormModal()">Cancel</button>
+
+                <button type="submit" class="jm-btn jm-btn-primary">
+                    {% if edit_record %}
+                        <i class="fas fa-save"></i> Update
+                    {% else %}
+                        <i class="fas fa-plus"></i> Add
+                    {% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- ================= DELETE CONFIRM MODAL ================= -->
+<div id="deleteModal" class="jm-modal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="jm-modal-box glass text-center" style="max-width:26rem;">
+
+        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-red-300/40 bg-red-500/20">
+            <i class="fas fa-triangle-exclamation text-2xl text-red-200"></i>
+        </div>
+
+        <h5 id="deleteModalTitle" class="text-lg font-bold">Delete record?</h5>
+        <p class="mt-2 text-sm text-white/70">
+            Are you sure you want to delete
+            <strong id="deleteName" class="text-white"></strong>?
+            This cannot be undone.
+        </p>
+
+        <form method="POST" class="mt-6 flex justify-center gap-2">
+            {% csrf_token %}
+
+            <input type="hidden" name="master_type" value="{{ selected_type }}">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="record_id" id="deleteRecordId" value="">
+
+            <button type="button" class="jm-btn" onclick="closeModal('deleteModal')">Cancel</button>
+            <button type="submit" class="jm-btn jm-btn-danger">
+                <i class="fas fa-trash"></i> Yes, Delete
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+    function openModal(id)  { document.getElementById(id).classList.add('open'); document.body.style.overflow = 'hidden'; }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); document.body.style.overflow = ''; }
+
+    /* Cancel on the add/edit modal: if we were editing, drop ?edit= from the URL */
+    function closeFormModal() {
+        {% if edit_record %}
+            window.location.href = "{% url 'job_master_crud' %}?type={{ selected_type }}";
+        {% else %}
+            closeModal('formModal');
+        {% endif %}
+    }
+
+    function openDelete(btn) {
+        document.getElementById('deleteRecordId').value = btn.dataset.id;
+        document.getElementById('deleteName').textContent = '"' + btn.dataset.name + '"';
+        openModal('deleteModal');
+    }
+
+    /* Click outside the box to close */
+    document.querySelectorAll('.jm-modal').forEach(function (m) {
+        m.addEventListener('click', function (e) {
+            if (e.target !== m) return;
+            m.id === 'formModal' ? closeFormModal() : closeModal(m.id);
+        });
+    });
+
+    /* Esc closes */
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (document.getElementById('deleteModal').classList.contains('open')) closeModal('deleteModal');
+        else if (document.getElementById('formModal').classList.contains('open')) closeFormModal();
+    });
+
+    /* Auto-open the form modal when editing, or when the form came back with errors */
+    {% if edit_record or form.errors %}
+        openModal('formModal');
+    {% endif %}
+</script>
+{% endblock %}

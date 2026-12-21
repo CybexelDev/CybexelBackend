@@ -1,0 +1,521 @@
+{% extends "base.html" %}
+
+{% block title %}Job Management{% endblock %}
+
+{% block page_heading %}Job Management{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ================= BUTTONS ================= */
+    .jm-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+        padding: .6rem 1.1rem; border-radius: 9999px;
+        font-size: .85rem; font-weight: 600; color: #fff; cursor: pointer; white-space: nowrap;
+        border: 1px solid rgba(255,255,255,.3);
+        background: rgba(255,255,255,.08);
+        transition: all .2s ease; text-decoration: none;
+    }
+    .jm-btn:hover { background: rgba(255,255,255,.18); color: #fff; transform: translateY(-1px); }
+    .jm-btn-primary { background: linear-gradient(135deg,#2446c8,#0d2a86); box-shadow: 0 8px 24px rgba(36,70,200,.45); }
+    .jm-btn-primary:hover { background: linear-gradient(135deg,#2f55e0,#0d2a86); box-shadow: 0 12px 30px rgba(143,163,232,.5); }
+    .jm-btn-edit   { background: rgba(143,163,232,.20); border-color: rgba(143,163,232,.5); color: #dbe3ff; }
+    .jm-btn-edit:hover   { background: rgba(143,163,232,.38); }
+    .jm-btn-danger { background: rgba(239,68,68,.22); border-color: rgba(252,165,165,.45); color: #fee2e2; }
+    .jm-btn-danger:hover { background: rgba(239,68,68,.40); }
+    .jm-btn-sm { padding: .4rem .85rem; font-size: .78rem; }
+
+    /* ================= STATUS BADGE ================= */
+    .jm-badge { display:inline-flex; align-items:center; gap:.35rem; padding:.2rem .7rem; border-radius:9999px; font-size:.72rem; font-weight:700; border:1px solid; }
+    .jm-badge-active   { color:#a7f3d0; background:rgba(16,185,129,.18); border-color:rgba(110,231,183,.45); }
+    .jm-badge-inactive { color:#cbd5e1; background:rgba(148,163,184,.16); border-color:rgba(203,213,225,.35); }
+
+    /* ================= RESPONSIVE TABLE -> CARDS ================= */
+    @media (max-width: 767px) {
+        .jm-table thead { display: none; }
+        .jm-table, .jm-table tbody, .jm-table tr, .jm-table td { display: block; width: 100%; }
+        .jm-table tr {
+            margin-bottom: .9rem; padding: .8rem 1rem; border-radius: 1.5rem;
+            border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06);
+        }
+        .jm-table td { border: 0 !important; padding: .35rem 0 !important; }
+        .jm-table td[data-label]::before {
+            content: attr(data-label); display: block; margin-bottom: .1rem;
+            font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8fa3e8;
+        }
+        .jm-table tr:hover td { background: transparent; }
+    }
+
+    /* ================= LIQUID GLASS MODAL ================= */
+    .jm-modal {
+        position: fixed; inset: 0; z-index: 100;
+        display: none; align-items: center; justify-content: center;
+        padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+        background: radial-gradient(60% 60% at 50% 40%, rgba(36,70,200,.35), rgba(4,13,46,.8));
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .jm-modal.open { display: flex; }
+
+    .jm-modal-box {
+        position: relative; width: 100%; max-width: 40rem; max-height: calc(100dvh - 2rem);
+        display: flex; flex-direction: column; overflow: hidden; border-radius: 2rem;
+        background:
+            linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.05) 45%, rgba(255,255,255,.12)),
+            rgba(10,31,107,.35);
+        -webkit-backdrop-filter: blur(34px) saturate(190%); backdrop-filter: blur(34px) saturate(190%);
+        border: 1px solid rgba(255,255,255,.35);
+        box-shadow: 0 30px 80px rgba(2,8,40,.65), 0 0 60px rgba(143,163,232,.25),
+                    inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(255,255,255,.1);
+        animation: jmPop .28s cubic-bezier(.2,.9,.3,1.2);
+    }
+    /* liquid shine */
+    .jm-modal-box::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background: radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.28), transparent 45%),
+                    radial-gradient(80% 60% at 100% 100%, rgba(143,163,232,.22), transparent 55%);
+    }
+    .jm-modal-box > * { position: relative; }
+    .jm-modal-sm { max-width: 26rem; }
+    @keyframes jmPop { from { opacity:0; transform: translateY(18px) scale(.95); } to { opacity:1; transform:none; } }
+
+    .jm-modal-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.2rem 1.5rem; border-bottom:1px solid rgba(255,255,255,.18); }
+    .jm-modal-body { padding:1.25rem 1.5rem; overflow-y: auto; flex: 1; }
+    .jm-modal-foot { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.6rem; padding:1rem 1.5rem; border-top:1px solid rgba(255,255,255,.18); }
+    .jm-close { width:2.4rem; height:2.4rem; border-radius:9999px; display:flex; align-items:center; justify-content:center;
+                color:#fff; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25); cursor:pointer; transition:.2s; }
+    .jm-close:hover { background: rgba(255,255,255,.22); }
+
+    .jm-section { margin: 0 0 .9rem; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #8fa3e8; }
+    .jm-divider { height:1px; margin:1.2rem 0; background: rgba(255,255,255,.16); }
+
+    /* form controls (modal is moved to <body>, so style it here) */
+    .jm-modal label { display:block; margin-bottom:.35rem; color:#b9c6f5; font-size:.8rem; font-weight:600; }
+    .jm-modal input:not([type="checkbox"]):not([type="radio"]),
+    .jm-modal select, .jm-modal textarea {
+        width:100%; padding:.7rem 1rem; color:#fff; border-radius:1rem; outline:none;
+        background: rgba(4,13,46,.55); border:1px solid rgba(255,255,255,.22); transition: border-color .2s, box-shadow .2s;
+    }
+    .jm-modal textarea { border-radius: 1.25rem; min-height: 6rem; resize: vertical; }
+    .jm-modal input:focus, .jm-modal select:focus, .jm-modal textarea:focus {
+        border-color:#8fa3e8; box-shadow: 0 0 0 3px rgba(143,163,232,.22), 0 0 22px rgba(143,163,232,.35);
+    }
+    .jm-modal ::placeholder { color: rgba(255,255,255,.4); }
+    .jm-modal select option { color:#0a1f6b; }
+    .jm-modal input[type="checkbox"] { width:1.15rem; height:1.15rem; accent-color:#8fa3e8; border-radius:.3rem; }
+    .jm-modal small { display:block; margin-top:.3rem; font-size:.72rem; color:rgba(255,255,255,.5); }
+    .jm-err { margin-top:.3rem; font-size:.75rem; color:#fca5a5; }
+
+    @media (max-width: 480px) {
+        .jm-modal { padding: 0; align-items: flex-end; }
+        .jm-modal-box { max-width: 100%; max-height: 94dvh; border-radius: 2rem 2rem 0 0; }
+        .jm-modal-foot .jm-btn { flex: 1; }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="space-y-4">
+
+    <!-- ================= PAGE HEADER ================= -->
+    <div class="glass flex flex-col gap-4 rounded-[2rem] p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h4 class="text-xl font-bold">Job Management</h4>
+            <p class="mt-1 text-sm text-white/60">Create, update, search and manage job postings.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'job_crud' %}" class="jm-btn"><i class="fas fa-sync-alt"></i> Refresh</a>
+            <button type="button" class="jm-btn jm-btn-primary" onclick="openAdd()">
+                <i class="fas fa-plus"></i> Add Job
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= SUMMARY ================= -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="glass rounded-[2rem] p-5">
+            <p class="text-xs font-bold uppercase tracking-widest text-peri/80">Total Jobs</p>
+            <h3 class="mt-1 text-3xl font-bold">{{ total_jobs }}</h3>
+        </div>
+        <div class="glass rounded-[2rem] p-5">
+            <p class="text-xs font-bold uppercase tracking-widest text-peri/80">Active Jobs</p>
+            <h3 class="mt-1 text-3xl font-bold text-emerald-300">{{ active_jobs }}</h3>
+        </div>
+        <div class="glass rounded-[2rem] p-5">
+            <p class="text-xs font-bold uppercase tracking-widest text-peri/80">Inactive Jobs</p>
+            <h3 class="mt-1 text-3xl font-bold text-slate-300">{{ inactive_jobs }}</h3>
+        </div>
+    </div>
+
+    <!-- ================= JOB LIST ================= -->
+    <div class="glass rounded-[2rem] p-4 sm:p-5">
+
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h5 class="text-lg font-bold">Job Listings</h5>
+            <span class="rounded-full border border-peri/50 bg-peri/20 px-3 py-1 text-xs font-bold">{{ jobs|length }} Jobs</span>
+        </div>
+
+        <!-- SEARCH + FILTER -->
+        <form method="GET" class="mb-4 grid grid-cols-1 gap-2 md:grid-cols-[1fr_12rem_auto]">
+            <input type="text" name="search" placeholder="Search job title, location..." value="{{ search_query }}">
+
+            <select name="status">
+                <option value="">All Status</option>
+                <option value="active"   {% if selected_status == "active" %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if selected_status == "inactive" %}selected{% endif %}>Inactive</option>
+            </select>
+
+            <div class="flex gap-2">
+                <button type="submit" class="jm-btn jm-btn-primary flex-1"><i class="fas fa-search"></i> Search</button>
+                {% if search_query or selected_status %}
+                    <a href="{% url 'job_crud' %}" class="jm-btn"><i class="fas fa-xmark"></i> Clear</a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- TABLE (becomes cards on mobile) -->
+        <div class="table-wrap">
+            <table class="jm-table">
+                <thead>
+                    <tr>
+                        <th style="width:60px;">No.</th>
+                        <th>Job Details</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th style="width:210px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for job in jobs %}
+                    <tr>
+                        <td data-label="No.">{{ forloop.counter }}</td>
+
+                        <!-- <td data-label="Job Details">
+                            <strong>{{ job.job_title }}</strong>
+                            <div class="text-xs text-white/55">{{ job.classification }}</div>
+                            <div class="text-xs text-white/55">
+                                Core: {{ job.core_in_development|default:"Not assigned" }}
+                            </div>
+                            <div class="text-xs text-white/55">{{ job.employment_type }}</div>
+                        </td> -->
+                        <td data-label="Job Details">
+                            <strong>{{ job.job_title }}</strong>
+
+                            <div class="text-xs text-white/55">
+                                Category: {{ job.job_category|default:"Not assigned" }}
+                            </div>
+
+                            <div class="text-xs text-white/55">
+                                {{ job.classification }}
+                            </div>
+
+                            <div class="text-xs text-white/55">
+                                Core: {{ job.core_in_development|default:"Not assigned" }}
+                            </div>
+
+                            <div class="text-xs text-white/55">
+                                {{ job.employment_type }}
+                            </div>
+                        </td>
+
+                        <td data-label="Location">
+                            {{ job.location }}
+                            <div class="text-xs text-white/55">{{ job.experience }}</div>
+                        </td>
+
+                        <td data-label="Status">
+                            {% if job.job_status == "active" %}
+                                <span class="jm-badge jm-badge-active"><i class="fas fa-circle text-[6px]"></i> Active</span>
+                            {% else %}
+                                <span class="jm-badge jm-badge-inactive"><i class="fas fa-circle text-[6px]"></i> Inactive</span>
+                            {% endif %}
+                        </td>
+
+                        <td data-label="Actions">
+                            <div class="flex flex-wrap gap-2">
+                                <!-- EDIT: works without JS (server-side edit), upgraded to instant modal when JSON is available -->
+                                <a href="{% url 'job_edit' job.pk %}"
+                                   class="jm-btn jm-btn-edit jm-btn-sm js-edit"
+                                   data-id="{{ job.pk }}" title="Edit Job">
+                                    <i class="fas fa-edit"></i> Edit
+                                </a>
+
+                                <!-- DELETE -->
+                                <button type="button"
+                                        class="jm-btn jm-btn-danger jm-btn-sm js-delete"
+                                        data-id="{{ job.pk }}"
+                                        data-title="{{ job.job_title|escape }}"
+                                        title="Delete Job">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="py-8 text-center text-white/50">No jobs found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+
+<!-- ================= ADD / EDIT MODAL ================= -->
+<div id="formModal" class="jm-modal" role="dialog" aria-modal="true" aria-labelledby="formModalTitle">
+    <div class="jm-modal-box">
+
+        <div class="jm-modal-head">
+            <h5 id="formModalTitle" class="text-lg font-bold">
+                {% if edit_record %}<i class="fas fa-edit mr-2"></i>Edit Job{% else %}<i class="fas fa-plus-circle mr-2"></i>Add New Job{% endif %}
+            </h5>
+            <button type="button" class="jm-close" aria-label="Close" onclick="closeForm()"><i class="fas fa-xmark"></i></button>
+        </div>
+
+        <form method="POST" id="jobForm" class="flex min-h-0 flex-1 flex-col">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save">
+            <input type="hidden" name="record_id" id="recordId" value="{% if edit_record %}{{ edit_record.pk }}{% endif %}">
+
+            <div class="jm-modal-body">
+
+                {% if form.non_field_errors %}
+                    <div class="mb-4 rounded-2xl border border-red-300/40 bg-red-500/20 px-4 py-3 text-sm text-red-100">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <!-- CLASSIFICATION & EMPLOYMENT -->
+                <!-- <p class="jm-section">Job Classification &amp; Employment Details</p>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {% for field in form %}
+                        {% if field.name == "classification" or field.name == "employment_type" or field.name == "work_arrangement" or field.name == "hiring_category" or field.name == "experience_based_hiring_type" or field.name == "work_flexibility_type" or field.name == "job_seniority_level" or field.name == "seniority_label" or field.name == "specialization_label" or field.name == "hiring_status" %}
+                            <div>
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                                {% for error in field.errors %}<div class="jm-err">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div> -->
+
+                <!-- CLASSIFICATION & EMPLOYMENT -->
+                <p class="jm-section">Job Classification &amp; Employment Details</p>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {% for field in form %}
+                        
+                        {% if field.name == "classification" or field.name == "core_in_development" or field.name == "job_category" or field.name == "employment_type" or field.name == "work_arrangement" or field.name == "hiring_category" or field.name == "experience_based_hiring_type" or field.name == "work_flexibility_type" or field.name == "job_seniority_level" or field.name == "seniority_label" or field.name == "specialization_label" or field.name == "hiring_status" %}
+                            <div>
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+
+                                {% if field.help_text %}
+                                    <small>{{ field.help_text }}</small>
+                                {% endif %}
+
+                                {% for error in field.errors %}
+                                    <div class="jm-err">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <div class="jm-divider"></div>
+
+                <!-- BASIC INFO -->
+                <p class="jm-section">Basic Job Information</p>
+                <div class="space-y-4">
+                    {% for field in form %}
+                        {% if field.name == "job_title" or field.name == "experience" or field.name == "location" or field.name == "description" %}
+                            <div>
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<div class="jm-err">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <div class="jm-divider"></div>
+
+                <!-- RESPONSIBILITIES & SKILLS -->
+                <p class="jm-section">Responsibilities &amp; Required Skills</p>
+                <div class="space-y-4">
+                    {% for field in form %}
+                        {% if field.name == "responsibilities" or field.name == "skills" %}
+                            <div>
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                                {% for error in field.errors %}<div class="jm-err">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <div class="jm-divider"></div>
+
+                <!-- HOURS & STATUS -->
+                <p class="jm-section">Working Hours &amp; Job Status</p>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {% for field in form %}
+                        {% if field.name == "working_hours" or field.name == "job_status" %}
+                            <div>
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<div class="jm-err">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <!-- SALARY NEGOTIABLE -->
+                <div class="mt-4 flex items-center gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3">
+                    {{ form.is_salary_negotiable }}
+                    <label for="{{ form.is_salary_negotiable.id_for_label }}" style="margin:0;">
+                        {{ form.is_salary_negotiable.label }}
+                    </label>
+                </div>
+                {% for error in form.is_salary_negotiable.errors %}<div class="jm-err">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="jm-modal-foot">
+                <button type="button" class="jm-btn" onclick="closeForm()">Cancel</button>
+                <button type="submit" class="jm-btn jm-btn-primary" id="submitBtn">
+                    {% if edit_record %}<i class="fas fa-save"></i> Update Job{% else %}<i class="fas fa-plus"></i> Create Job{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- ================= DELETE MODAL ================= -->
+<div id="deleteModal" class="jm-modal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+    <div class="jm-modal-box jm-modal-sm">
+        <div class="jm-modal-body text-center">
+            <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-red-300/40 bg-red-500/20 shadow-[0_0_30px_rgba(239,68,68,.35)]">
+                <i class="fas fa-triangle-exclamation text-2xl text-red-200"></i>
+            </div>
+            <h5 id="deleteTitle" class="text-lg font-bold">Delete this job?</h5>
+            <p class="mt-2 text-sm text-white/70">
+                You are about to delete <strong id="deleteName" class="text-white"></strong>.
+                This action cannot be undone.
+            </p>
+        </div>
+
+        <form method="POST" action="{% url 'job_crud' %}" class="jm-modal-foot" style="justify-content:center;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="record_id" id="deleteId" value="">
+            <button type="button" class="jm-btn" onclick="closeModal('deleteModal')">Cancel</button>
+            <button type="submit" class="jm-btn jm-btn-danger"><i class="fas fa-trash"></i> Yes, Delete</button>
+        </form>
+    </div>
+</div>
+
+{# Optional JSON from the view (see notes). Enables instant, no-reload edit. #}
+{% if jobs_json %}{{ jobs_json|json_script:"jobs-data" }}{% endif %}
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+(function () {
+    const LIST_URL = "{% url 'job_crud' %}";
+    const IS_EDITING = {% if edit_record %}true{% else %}false{% endif %};
+    const HAS_ERRORS = {% if form.errors %}true{% else %}false{% endif %};
+
+    /* Move modals to <body> so they sit above the sidebar (escapes main's stacking context) */
+    document.querySelectorAll(".jm-modal").forEach(m => document.body.appendChild(m));
+
+    const $ = id => document.getElementById(id);
+    const form = $("jobForm");
+
+    /* ---------- JSON data (optional) ---------- */
+    let jobsById = {};
+    const dataEl = $("jobs-data");
+    if (dataEl) {
+        try { JSON.parse(dataEl.textContent).forEach(j => { jobsById[String(j.id)] = j; }); }
+        catch (e) { jobsById = {}; }
+    }
+
+    /* ---------- Modal helpers ---------- */
+    window.openModal  = id => { $(id).classList.add("open"); document.body.style.overflow = "hidden"; };
+    window.closeModal = id => { $(id).classList.remove("open"); document.body.style.overflow = ""; };
+
+    window.closeForm = function () {
+        if (IS_EDITING) { window.location.href = LIST_URL; return; }   // leave ?edit state
+        closeModal("formModal");
+    };
+
+    function setFormMode(editing) {
+        $("formModalTitle").innerHTML = editing
+            ? '<i class="fas fa-edit mr-2"></i>Edit Job'
+            : '<i class="fas fa-plus-circle mr-2"></i>Add New Job';
+        $("submitBtn").innerHTML = editing
+            ? '<i class="fas fa-save"></i> Update Job'
+            : '<i class="fas fa-plus"></i> Create Job';
+    }
+
+    /* ---------- ADD ---------- */
+    window.openAdd = function () {
+        if (IS_EDITING) { window.location.href = LIST_URL; return; }
+        form.reset();
+        $("recordId").value = "";
+        setFormMode(false);
+        openModal("formModal");
+    };
+
+    /* ---------- EDIT (JSON -> fill form; fallback = normal link) ---------- */
+    document.querySelectorAll(".js-edit").forEach(btn => {
+        btn.addEventListener("click", function (e) {
+            const job = jobsById[btn.dataset.id];
+            if (!job) return;                       // no JSON -> follow the normal edit URL
+            e.preventDefault();
+
+            form.reset();
+            Object.keys(job).forEach(key => {
+                const el = form.elements[key];
+                if (!el || key === "action") return;
+                const val = job[key];
+                if (el.type === "checkbox") el.checked = !!val;
+                else el.value = (val === null || val === undefined) ? "" : val;
+            });
+            $("recordId").value = job.id;
+            setFormMode(true);
+            openModal("formModal");
+        });
+    });
+
+    /* ---------- DELETE ---------- */
+    document.querySelectorAll(".js-delete").forEach(btn => {
+        btn.addEventListener("click", function () {
+            $("deleteId").value = btn.dataset.id;
+            $("deleteName").textContent = '"' + btn.dataset.title + '"';
+            openModal("deleteModal");
+        });
+    });
+
+    /* ---------- Close on backdrop / Esc ---------- */
+    document.querySelectorAll(".jm-modal").forEach(m => {
+        m.addEventListener("click", e => {
+            if (e.target !== m) return;
+            m.id === "formModal" ? closeForm() : closeModal(m.id);
+        });
+    });
+    document.addEventListener("keydown", e => {
+        if (e.key !== "Escape") return;
+        if ($("deleteModal").classList.contains("open")) closeModal("deleteModal");
+        else if ($("formModal").classList.contains("open")) closeForm();
+    });
+
+    /* ---------- Auto-open on server edit / validation errors ---------- */
+    if (IS_EDITING || HAS_ERRORS) openModal("formModal");
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#061440">
+
+    <title>{% block title %}Master Admin{% endblock %}</title>
+
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+
+    <!-- Tailwind CSS (Play CDN). For production, build Tailwind locally with the CLI. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Arial', 'sans-serif'] },
+                    colors: {
+                        navy: { 900: '#040d2e', 800: '#061440', 700: '#0a1f6b', 600: '#0d2a86' },
+                        peri: { DEFAULT: '#8fa3e8', soft: '#b9c6f5' }
+                    },
+                    boxShadow: {
+                        glass: '0 10px 40px rgba(2, 8, 40, 0.45), inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 rgba(255,255,255,0.08)',
+                        glow: '0 0 26px rgba(143,163,232,0.45)'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer base {
+            html, body { font-family: Arial, sans-serif; }
+            body {
+                @apply min-h-dvh text-white antialiased;
+                background: linear-gradient(135deg, #040d2e, #0a1f6b 55%, #0d2a86);
+                background-size: 200% 200%;
+                animation: bgShift 18s ease-in-out infinite;
+            }
+        }
+
+        @layer components {
+            /* ===== LIQUID GLASS ===== */
+            .glass {
+                position: relative;
+                background:
+                    linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.10));
+                -webkit-backdrop-filter: blur(26px) saturate(180%);
+                        backdrop-filter: blur(26px) saturate(180%);
+                border: 1px solid rgba(255,255,255,0.22);
+                @apply shadow-glass;
+            }
+
+            /* liquid highlight (top-left shine) */
+            .glass::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                border-radius: inherit;
+                background: radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,0.22), transparent 45%);
+                pointer-events: none;
+            }
+
+            .glass > * { position: relative; }
+
+            .nav-link {
+                @apply flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-white/75 transition-all duration-200;
+                border: 1px solid transparent;
+            }
+            .nav-link:hover {
+                @apply text-white;
+                background: rgba(255,255,255,0.10);
+                border-color: rgba(255,255,255,0.18);
+            }
+            .nav-link.active {
+                @apply text-white;
+                background: linear-gradient(135deg, rgba(143,163,232,0.35), rgba(143,163,232,0.12));
+                border-color: rgba(143,163,232,0.55);
+                box-shadow: 0 0 22px rgba(143,163,232,0.30), inset 0 1px 0 rgba(255,255,255,0.3);
+            }
+            .nav-link i { @apply w-5 text-center text-peri; }
+            .nav-link.active i, .nav-link:hover i { @apply text-white; }
+
+            .menu-heading {
+                @apply px-4 pt-5 pb-2 text-[11px] font-bold uppercase tracking-widest text-peri/80;
+            }
+
+            .btn-glass {
+                @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white transition-all duration-200;
+                background: linear-gradient(135deg, #2446c8, #0d2a86);
+                border: 1px solid rgba(255,255,255,0.35);
+                box-shadow: 0 8px 24px rgba(36,70,200,0.45);
+            }
+            .btn-glass:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(143,163,232,0.5); }
+        }
+
+        @keyframes bgShift {
+            0%, 100% { background-position: 0% 50%; }
+            50%      { background-position: 100% 50%; }
+        }
+    </style>
+
+    <style>
+        /* ===== Everything inside page content stays rounded (no square shapes) ===== */
+        .page-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+        .page-content select,
+        .page-content textarea {
+            width: 100%;
+            padding: 0.7rem 1rem;
+            color: #fff;
+            background: rgba(4, 13, 46, 0.55);
+            border: 1px solid rgba(255,255,255,0.22);
+            border-radius: 1rem;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s;
+        }
+        .page-content input:focus,
+        .page-content select:focus,
+        .page-content textarea:focus {
+            border-color: #8fa3e8;
+            box-shadow: 0 0 0 3px rgba(143,163,232,0.22), 0 0 22px rgba(143,163,232,0.35);
+        }
+        .page-content ::placeholder { color: rgba(255,255,255,0.4); }
+        .page-content select option { color: #0a1f6b; }
+        .page-content label { color: #b9c6f5; font-size: 0.8rem; font-weight: 600; }
+
+        .page-content button:not(.btn-reset),
+        .page-content .btn {
+            border-radius: 9999px;
+        }
+
+        /* Tables inside a rounded, glass wrapper */
+        .page-content .table-wrap {
+            overflow-x: auto;
+            border-radius: 1.5rem;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.05);
+        }
+        .page-content table { width: 100%; border-collapse: collapse; }
+        .page-content th {
+            text-align: left; padding: .9rem 1.1rem; font-size: .75rem;
+            text-transform: uppercase; letter-spacing: .08em; color: #8fa3e8;
+            border-bottom: 1px solid rgba(255,255,255,0.18);
+        }
+        .page-content td { padding: .9rem 1.1rem; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .page-content tr:hover td { background: rgba(255,255,255,0.05); }
+
+        .page-content a { color: #b9c6f5; }
+        .page-content a:hover { color: #fff; }
+        .page-content img { border-radius: 1rem; }
+
+        /* Custom thin scrollbars */
+        .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+        .scroll-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 999px; }
+
+        /* Fallback when blur isn't supported */
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            .glass { background: rgba(10, 31, 107, 0.88); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+
+        /* Snow */
+        #snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+        .flake { position: absolute; top: 0; left: 0; border-radius: 50%; background: #fff; will-change: transform; }
+    </style>
+
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body class="relative overflow-x-hidden">
+
+    <!-- Background glow blobs -->
+    <div class="pointer-events-none fixed -left-24 -top-24 h-96 w-96 rounded-full bg-[#2446c8] opacity-50 blur-[100px]"></div>
+    <div class="pointer-events-none fixed -bottom-24 -right-20 h-80 w-80 rounded-full bg-peri opacity-25 blur-[100px]"></div>
+
+    <!-- Snow (GSAP) -->
+    <div id="snow" aria-hidden="true"></div>
+
+    <!-- Mobile overlay -->
+    <div id="overlay"
+         class="fixed inset-0 z-30 hidden bg-navy-900/60 backdrop-blur-sm lg:hidden"
+         onclick="toggleSidebar()"></div>
+
+    <!-- ================= SIDEBAR ================= -->
+    <aside id="sidebar"
+           class="glass scroll-thin fixed bottom-3 left-3 top-3 z-40 w-[17rem] max-w-[85vw]
+                  -translate-x-[120%] overflow-y-auto rounded-[2rem] p-4
+                  transition-transform duration-300 ease-out lg:translate-x-0">
+
+        <div class="mb-3 flex items-center gap-3 border-b border-white/15 px-3 pb-5 pt-2">
+            <div class="flex h-11 w-11 items-center justify-center rounded-2xl border border-peri/50 bg-peri/15 shadow-glow">
+                <i class="fas fa-layer-group text-lg"></i>
+            </div>
+            <div class="text-xl font-bold tracking-wide">Master<span class="text-peri">Admin</span></div>
+        </div>
+
+        
+        <nav>
+
+    <!-- MAIN MENU -->
+    <div class="menu-heading">Main Menu</div>
+
+    <a href="{% url 'master_dashboard' %}"
+       class="nav-link {% if request.resolver_match.url_name == 'master_dashboard' %}active{% endif %}">
+
+        <i class="fas fa-chart-pie"></i>
+        Dashboard
+
+    </a>
+
+
+    <!-- JOB MANAGEMENT -->
+<div class="menu-heading">Job Management</div>
+
+<a href="{% url 'job_master_crud' %}"
+   class="nav-link {% if request.resolver_match.url_name == 'job_master_crud' %}active{% endif %}">
+
+    <i class="fas fa-sitemap"></i>
+    Job Master Management
+
+</a>
+<a href="{% url 'job_crud' %}"
+   class="nav-link {% if request.resolver_match.url_name == 'job_crud' or request.resolver_match.url_name == 'job_edit' %}active{% endif %}">
+
+    <i class="fas fa-briefcase"></i>
+    Manage Jobs
+
+</a>
+
+</nav>
+    </aside>
+
+    <!-- ================= MAIN ================= -->
+    <main class="relative z-10 min-h-dvh p-3 lg:pl-[18.5rem]">
+
+        <!-- TOPBAR (pill) -->
+        <header class="glass sticky top-3 z-20 flex h-16 items-center justify-between gap-3 rounded-full px-3 sm:px-5">
+
+            <div class="flex min-w-0 items-center gap-3">
+                <button type="button" onclick="toggleSidebar()" aria-label="Open menu"
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25
+                               bg-white/10 transition hover:bg-white/20 lg:hidden">
+                    <i class="fas fa-bars"></i>
+                </button>
+
+                <h6 class="truncate text-sm font-bold tracking-wide sm:text-base">
+                    {% block page_heading %}Master Admin{% endblock %}
+                </h6>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+
+                <div class="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 py-1 pl-1 pr-3 text-sm font-semibold">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-full bg-peri/25 text-white">
+                        <i class="fas fa-user-shield text-xs"></i>
+                    </div>
+                    <span class="hidden max-w-[9rem] truncate sm:inline">{{ request.user.username }}</span>
+                </div>
+
+                <form method="POST" action="{% url 'master_admin_logout' %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="flex items-center gap-2 rounded-full border border-red-300/40 bg-red-500/20 px-3 py-2
+                                   text-sm font-semibold text-red-100 transition hover:bg-red-500/35 sm:px-4">
+                        <i class="fas fa-sign-out-alt"></i>
+                        <span class="hidden sm:inline">Logout</span>
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <!-- PAGE CONTENT -->
+        <section class="page-content mt-4">
+
+            {% if messages %}
+                <div class="mb-4 space-y-3">
+                    {% for message in messages %}
+                        <div class="glass flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm
+                                    {% if message.tags == 'success' %}!border-emerald-300/50{% elif message.tags == 'error' or message.tags == 'danger' %}!border-red-300/50{% elif message.tags == 'warning' %}!border-amber-300/50{% else %}!border-peri/50{% endif %}">
+                            <div class="flex items-start gap-3">
+                                <i class="mt-0.5 fas
+                                    {% if message.tags == 'success' %}fa-circle-check text-emerald-300
+                                    {% elif message.tags == 'error' or message.tags == 'danger' %}fa-circle-exclamation text-red-300
+                                    {% elif message.tags == 'warning' %}fa-triangle-exclamation text-amber-300
+                                    {% else %}fa-circle-info text-peri{% endif %}"></i>
+                                <span>{{ message }}</span>
+                            </div>
+                            <button type="button" class="btn-reset text-white/60 hover:text-white"
+                                    aria-label="Close" onclick="this.closest('.glass').remove()">
+                                <i class="fas fa-xmark"></i>
+                            </button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% block content %}
+            {% endblock %}
+
+        </section>
+
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+    <script>
+        /* ===== Sidebar (mobile) ===== */
+        function toggleSidebar() {
+            const sidebar = document.getElementById("sidebar");
+            const overlay = document.getElementById("overlay");
+            const open = sidebar.classList.contains("translate-x-0");
+
+            sidebar.classList.toggle("translate-x-0", !open);
+            sidebar.classList.toggle("-translate-x-[120%]", open);
+            overlay.classList.toggle("hidden", open);
+        }
+
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && document.getElementById("sidebar").classList.contains("translate-x-0")
+                && window.innerWidth < 1024) toggleSidebar();
+        });
+
+        /* ===== Snowfall (GSAP) ===== */
+        (function () {
+            const container = document.getElementById("snow");
+            if (!container || typeof gsap === "undefined") return;
+
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const rand = (min, max) => Math.random() * (max - min) + min;
+            let flakes = [], resizeTimer;
+
+            function buildSnow() {
+                flakes.forEach(f => { gsap.killTweensOf(f); f.remove(); });
+                flakes = [];
+
+                const W = window.innerWidth, H = window.innerHeight;
+                const count = Math.min(90, Math.max(25, Math.round(W / 16)));   // lighter than login page
+
+                for (let i = 0; i < count; i++) {
+                    const flake = document.createElement("div");
+                    flake.className = "flake";
+
+                    const size = rand(2.5, 7);
+                    flake.style.width = flake.style.height = size + "px";
+                    flake.style.opacity = rand(0.25, 0.75).toFixed(2);
+                    flake.style.boxShadow = "0 0 " + (size * 1.4) + "px rgba(255,255,255,0.55)";
+
+                    container.appendChild(flake);
+                    flakes.push(flake);
+                    gsap.set(flake, { x: rand(0, W), y: -20 });
+
+                    if (reduceMotion) { gsap.set(flake, { y: rand(0, H) }); continue; }
+
+                    const fall = rand(9, 18) - (size / 7) * 3;
+
+                    gsap.fromTo(flake, { y: -20 },
+                        { y: H + 20, duration: fall, ease: "none", repeat: -1, delay: -rand(0, fall) });
+
+                    gsap.to(flake, { x: "+=" + rand(-45, 45), duration: rand(2.5, 5),
+                        ease: "sine.inOut", yoyo: true, repeat: -1 });
+                }
+            }
+
+            buildSnow();
+            window.addEventListener("resize", function () {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(buildSnow, 250);
+            });
+            document.addEventListener("visibilitychange", function () {
+                document.hidden ? gsap.globalTimeline.pause() : gsap.globalTimeline.resume();
+            });
+        })();
+    </script>
+
+    {% block extra_js %}{% endblock %}
+
+</body>
+</html>

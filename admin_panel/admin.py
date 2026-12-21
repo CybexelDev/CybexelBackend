@@ -1,0 +1,20 @@
+from django.contrib import admin
+from .models import *
+
+admin.site.register(JobClassification)
+admin.site.register(EmploymentType)
+admin.site.register(WorkArrangement)
+admin.site.register(HiringCategory)
+admin.site.register(ExperienceBasedHiringType)
+admin.site.register(WorkFlexibilityType)
+admin.site.register(SeniorityLabel)
+admin.site.register(JobSeniorityLevel)
+admin.site.register(SpecializationLabel)
+admin.site.register(HiringStatus)
+admin.site.register(CoreInDevelopment)
+admin.site.register(JobCategory)
+admin.site.register(Job)
+admin.site.register(CandidateProfile)
+admin.site.register(Blog)
+admin.site.register(Contact)
+admin.site.register(NewsletterSubscription)

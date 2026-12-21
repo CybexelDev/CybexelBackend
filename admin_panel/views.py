@@ -1,0 +1,1405 @@
+from django.contrib.auth import authenticate, login, logout
+from django.contrib import messages
+from django.shortcuts import render, redirect
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
+from django.contrib.auth.decorators import user_passes_test
+from django.db.models.deletion import ProtectedError
+from django.db.models import Q
+from .models import *
+from .forms import *
+
+def base(request):
+    return render(request,"base.html")
+
+def is_master_superuser(user):
+    return (
+        user.is_authenticated
+        and user.is_active
+        and user.is_superuser
+    )
+
+@never_cache
+@csrf_protect
+def master_admin_login(request):
+
+    # Redirect already authenticated superusers to dashboard
+    if request.user.is_authenticated:
+        if request.user.is_active and request.user.is_superuser:
+            return redirect("master_dashboard")
+
+        # Log out authenticated users who are not superusers
+        logout(request)
+
+    if request.method == "POST":
+
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+
+        if not username or not password:
+            messages.error(
+                request,
+                "Please enter username and password."
+            )
+
+        else:
+            user = authenticate(
+                request,
+                username=username,
+                password=password
+            )
+
+            if user is not None:
+
+                # Allow only active superusers
+                if user.is_active and user.is_superuser:
+
+                    login(request, user)
+
+                    # Session expires after 1 hour
+                    request.session.set_expiry(3600)
+
+                    return redirect("master_dashboard")
+
+                else:
+                    messages.error(
+                        request,
+                        "You are not authorized to access the Master Admin."
+                    )
+
+            else:
+                messages.error(
+                    request,
+                    "Invalid username or password."
+                )
+
+    return render(
+        request,
+        "login.html"
+    )
+
+
+# MASTER ADMIN LOGOUT
+
+@never_cache
+def master_admin_logout(request):
+
+    if request.method == "POST":
+
+        logout(request)
+
+        messages.success(
+            request,
+            "You have successfully logged out."
+        )
+
+        return redirect("master_admin_login")
+
+    return redirect("master_dashboard")
+
+@user_passes_test(
+    is_master_superuser,
+    login_url="master_admin_login"
+)
+@never_cache
+def master_dashboard(request):
+
+    return render(
+        request,
+        "dashboard.html"
+    )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def job_classification_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(
+#             JobClassification,
+#             pk=pk
+#         )
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         # CREATE / UPDATE
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(
+#                     JobClassification,
+#                     pk=record_id
+#                 )
+
+#             form = JobClassificationForm(
+#                 request.POST,
+#                 instance=instance
+#             )
+
+#             if form.is_valid():
+
+#                 form.save()
+
+#                 if instance:
+#                     messages.success(
+#                         request,
+#                         "Job Classification updated successfully."
+#                     )
+#                 else:
+#                     messages.success(
+#                         request,
+#                         "Job Classification added successfully."
+#                     )
+
+#                 return redirect("job_classification_crud")
+
+#             records = JobClassification.objects.all()
+
+#             return render(
+#                 request,
+#                 "master_admin/job_classification/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": records,
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         # DELETE
+#         elif action == "delete":
+
+#             record_id = request.POST.get("record_id")
+
+#             record = get_object_or_404(
+#                 JobClassification,
+#                 pk=record_id
+#             )
+
+#             record.delete()
+
+#             messages.success(
+#                 request,
+#                 "Job Classification deleted successfully."
+#             )
+
+#             return redirect("job_classification_crud")
+
+#     # EDIT: Load existing record into the same form
+#     if edit_record:
+#         form = JobClassificationForm(instance=edit_record)
+#     else:
+#         form = JobClassificationForm()
+
+#     # SEARCH
+#     records = JobClassification.objects.all()
+
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             Q(category__icontains=search_query) |
+#             Q(department__icontains=search_query) |
+#             Q(team__icontains=search_query)
+#         )
+
+#     context = {
+#         "form": form,
+#         "records": records,
+#         "edit_record": edit_record,
+#         "search_query": search_query,
+#     }
+
+#     return render(
+#         request,
+#         "master_admin/job_classification/crud.html",
+#         context
+#     )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def employment_type_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(
+#             EmploymentType,
+#             pk=pk
+#         )
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(
+#                     EmploymentType,
+#                     pk=record_id
+#                 )
+
+#             form = EmploymentTypeForm(
+#                 request.POST,
+#                 instance=instance
+#             )
+
+#             if form.is_valid():
+
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     "Employment Type {} successfully.".format(
+#                         "updated" if instance else "added"
+#                     )
+#                 )
+
+#                 return redirect("employment_type_crud")
+
+#             records = EmploymentType.objects.all()
+
+#             return render(
+#                 request,
+#                 "master_admin/employment_type/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": records,
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 EmploymentType,
+#                 pk=request.POST.get("record_id")
+#             )
+
+#             record.delete()
+
+#             messages.success(
+#                 request,
+#                 "Employment Type deleted successfully."
+#             )
+
+#             return redirect("employment_type_crud")
+
+#     form = (
+#         EmploymentTypeForm(instance=edit_record)
+#         if edit_record
+#         else EmploymentTypeForm()
+#     )
+
+#     records = EmploymentType.objects.all()
+
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             employment_type__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/employment_type/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def work_arrangement_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(WorkArrangement, pk=pk)
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(
+#                     WorkArrangement,
+#                     pk=record_id
+#                 )
+
+#             form = WorkArrangementForm(request.POST, instance=instance)
+
+#             if form.is_valid():
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     f"Work Arrangement {'updated' if instance else 'added'} successfully."
+#                 )
+
+#                 return redirect("work_arrangement_crud")
+
+#             return render(
+#                 request,
+#                 "master_admin/work_arrangement/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": WorkArrangement.objects.all(),
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 WorkArrangement,
+#                 pk=request.POST.get("record_id")
+#             )
+#             record.delete()
+
+#             messages.success(request, "Work Arrangement deleted successfully.")
+
+#             return redirect("work_arrangement_crud")
+
+#     form = WorkArrangementForm(instance=edit_record) if edit_record else WorkArrangementForm()
+
+#     records = WorkArrangement.objects.all()
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             work_arrangement__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/work_arrangement/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def hiring_category_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(HiringCategory, pk=pk)
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(HiringCategory, pk=record_id)
+
+#             form = HiringCategoryForm(request.POST, instance=instance)
+
+#             if form.is_valid():
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     f"Hiring Category {'updated' if instance else 'added'} successfully."
+#                 )
+
+#                 return redirect("hiring_category_crud")
+
+#             return render(
+#                 request,
+#                 "master_admin/hiring_category/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": HiringCategory.objects.all(),
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 HiringCategory,
+#                 pk=request.POST.get("record_id")
+#             )
+#             record.delete()
+
+#             messages.success(request, "Hiring Category deleted successfully.")
+
+#             return redirect("hiring_category_crud")
+
+#     form = HiringCategoryForm(instance=edit_record) if edit_record else HiringCategoryForm()
+
+#     records = HiringCategory.objects.all()
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             hiring_category__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/hiring_category/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def experience_based_hiring_type_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(
+#             ExperienceBasedHiringType,
+#             pk=pk
+#         )
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(
+#                     ExperienceBasedHiringType,
+#                     pk=record_id
+#                 )
+
+#             form = ExperienceBasedHiringTypeForm(
+#                 request.POST,
+#                 instance=instance
+#             )
+
+#             if form.is_valid():
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     f"Experience Based Hiring Type {'updated' if instance else 'added'} successfully."
+#                 )
+
+#                 return redirect("experience_based_hiring_type_crud")
+
+#             return render(
+#                 request,
+#                 "master_admin/experience_based_hiring_type/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": ExperienceBasedHiringType.objects.all(),
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 ExperienceBasedHiringType,
+#                 pk=request.POST.get("record_id")
+#             )
+#             record.delete()
+
+#             messages.success(
+#                 request,
+#                 "Experience Based Hiring Type deleted successfully."
+#             )
+
+#             return redirect("experience_based_hiring_type_crud")
+
+#     form = (
+#         ExperienceBasedHiringTypeForm(instance=edit_record)
+#         if edit_record else ExperienceBasedHiringTypeForm()
+#     )
+
+#     records = ExperienceBasedHiringType.objects.all()
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             experience_based_hiring_type__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/experience_based_hiring_type/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def work_flexibility_type_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(WorkFlexibilityType, pk=pk)
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(WorkFlexibilityType, pk=record_id)
+
+#             form = WorkFlexibilityTypeForm(request.POST, instance=instance)
+
+#             if form.is_valid():
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     f"Work Flexibility Type {'updated' if instance else 'added'} successfully."
+#                 )
+
+#                 return redirect("work_flexibility_type_crud")
+
+#             return render(
+#                 request,
+#                 "master_admin/work_flexibility_type/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": WorkFlexibilityType.objects.all(),
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 WorkFlexibilityType,
+#                 pk=request.POST.get("record_id")
+#             )
+#             record.delete()
+
+#             messages.success(
+#                 request,
+#                 "Work Flexibility Type deleted successfully."
+#             )
+
+#             return redirect("work_flexibility_type_crud")
+
+#     form = (
+#         WorkFlexibilityTypeForm(instance=edit_record)
+#         if edit_record else WorkFlexibilityTypeForm()
+#     )
+
+#     records = WorkFlexibilityType.objects.all()
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             work_flexibility_type__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/work_flexibility_type/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def job_seniority_level_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(JobSeniorityLevel, pk=pk)
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(JobSeniorityLevel, pk=record_id)
+
+#             form = JobSeniorityLevelForm(request.POST, instance=instance)
+
+#             if form.is_valid():
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     f"Job Seniority Level {'updated' if instance else 'added'} successfully."
+#                 )
+
+#                 return redirect("job_seniority_level_crud")
+
+#             return render(
+#                 request,
+#                 "master_admin/job_seniority_level/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": JobSeniorityLevel.objects.all(),
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 JobSeniorityLevel,
+#                 pk=request.POST.get("record_id")
+#             )
+#             record.delete()
+
+#             messages.success(
+#                 request,
+#                 "Job Seniority Level deleted successfully."
+#             )
+
+#             return redirect("job_seniority_level_crud")
+
+#     form = JobSeniorityLevelForm(instance=edit_record) if edit_record else JobSeniorityLevelForm()
+
+#     records = JobSeniorityLevel.objects.all()
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             job_seniority_level__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/job_seniority_level/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def seniority_label_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(SeniorityLabel, pk=pk)
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(SeniorityLabel, pk=record_id)
+
+#             form = SeniorityLabelForm(request.POST, instance=instance)
+
+#             if form.is_valid():
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     f"Seniority Label {'updated' if instance else 'added'} successfully."
+#                 )
+
+#                 return redirect("seniority_label_crud")
+
+#             return render(
+#                 request,
+#                 "master_admin/seniority_label/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": SeniorityLabel.objects.all(),
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 SeniorityLabel,
+#                 pk=request.POST.get("record_id")
+#             )
+#             record.delete()
+
+#             messages.success(request, "Seniority Label deleted successfully.")
+
+#             return redirect("seniority_label_crud")
+
+#     form = SeniorityLabelForm(instance=edit_record) if edit_record else SeniorityLabelForm()
+
+#     records = SeniorityLabel.objects.all()
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             seniority_label__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/seniority_label/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def specialization_label_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(SpecializationLabel, pk=pk)
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(SpecializationLabel, pk=record_id)
+
+#             form = SpecializationLabelForm(request.POST, instance=instance)
+
+#             if form.is_valid():
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     f"Specialization Label {'updated' if instance else 'added'} successfully."
+#                 )
+
+#                 return redirect("specialization_label_crud")
+
+#             return render(
+#                 request,
+#                 "master_admin/specialization_label/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": SpecializationLabel.objects.all(),
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 SpecializationLabel,
+#                 pk=request.POST.get("record_id")
+#             )
+#             record.delete()
+
+#             messages.success(
+#                 request,
+#                 "Specialization Label deleted successfully."
+#             )
+
+#             return redirect("specialization_label_crud")
+
+#     form = SpecializationLabelForm(instance=edit_record) if edit_record else SpecializationLabelForm()
+
+#     records = SpecializationLabel.objects.all()
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             specialization_label__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/specialization_label/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+# @user_passes_test(
+#     is_master_superuser,
+#     login_url="master_admin_login"
+# )
+# @never_cache
+# def hiring_status_crud(request, pk=None):
+
+#     edit_record = None
+
+#     if pk:
+#         edit_record = get_object_or_404(HiringStatus, pk=pk)
+
+#     if request.method == "POST":
+
+#         action = request.POST.get("action")
+
+#         if action == "save":
+
+#             record_id = request.POST.get("record_id")
+#             instance = None
+
+#             if record_id:
+#                 instance = get_object_or_404(HiringStatus, pk=record_id)
+
+#             form = HiringStatusForm(request.POST, instance=instance)
+
+#             if form.is_valid():
+#                 form.save()
+
+#                 messages.success(
+#                     request,
+#                     f"Hiring Status {'updated' if instance else 'added'} successfully."
+#                 )
+
+#                 return redirect("hiring_status_crud")
+
+#             return render(
+#                 request,
+#                 "master_admin/hiring_status/crud.html",
+#                 {
+#                     "form": form,
+#                     "records": HiringStatus.objects.all(),
+#                     "edit_record": instance,
+#                 }
+#             )
+
+#         elif action == "delete":
+
+#             record = get_object_or_404(
+#                 HiringStatus,
+#                 pk=request.POST.get("record_id")
+#             )
+#             record.delete()
+
+#             messages.success(
+#                 request,
+#                 "Hiring Status deleted successfully."
+#             )
+
+#             return redirect("hiring_status_crud")
+
+#     form = HiringStatusForm(instance=edit_record) if edit_record else HiringStatusForm()
+
+#     records = HiringStatus.objects.all()
+#     search_query = request.GET.get("search", "").strip()
+
+#     if search_query:
+#         records = records.filter(
+#             status__icontains=search_query
+#         )
+
+#     return render(
+#         request,
+#         "master_admin/hiring_status/crud.html",
+#         {
+#             "form": form,
+#             "records": records,
+#             "edit_record": edit_record,
+#             "search_query": search_query,
+#         }
+#     )
+
+
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.contrib.auth.decorators import user_passes_test
+from django.views.decorators.cache import never_cache
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError
+
+from .models import (
+    JobClassification,
+    EmploymentType,
+    WorkArrangement,
+    HiringCategory,
+    ExperienceBasedHiringType,
+    WorkFlexibilityType,
+    JobSeniorityLevel,
+    SeniorityLabel,
+    SpecializationLabel,
+    HiringStatus,
+)
+
+from .forms import (
+    JobClassificationForm,
+    EmploymentTypeForm,
+    WorkArrangementForm,
+    HiringCategoryForm,
+    ExperienceBasedHiringTypeForm,
+    WorkFlexibilityTypeForm,
+    JobSeniorityLevelForm,
+    SeniorityLabelForm,
+    SpecializationLabelForm,
+    HiringStatusForm,
+)
+
+
+def is_master_superuser(user):
+    return (
+        user.is_authenticated
+        and user.is_active
+        and user.is_superuser
+    )
+
+
+# All job master models and their forms
+JOB_MASTER_CONFIG = {
+    "job-classification": {
+        "title": "Job Classification",
+        "model": JobClassification,
+        "form": JobClassificationForm,
+        "search_fields": ["category", "department", "team"],
+    },
+    "employment-type": {
+        "title": "Employment Type",
+        "model": EmploymentType,
+        "form": EmploymentTypeForm,
+        "search_fields": ["employment_type"],
+    },
+    "work-arrangement": {
+        "title": "Work Arrangement",
+        "model": WorkArrangement,
+        "form": WorkArrangementForm,
+        "search_fields": ["work_arrangement"],
+    },
+    "hiring-category": {
+        "title": "Hiring Category",
+        "model": HiringCategory,
+        "form": HiringCategoryForm,
+        "search_fields": ["hiring_category"],
+    },
+    "experience-based-hiring-type": {
+        "title": "Experience Based Hiring Type",
+        "model": ExperienceBasedHiringType,
+        "form": ExperienceBasedHiringTypeForm,
+        "search_fields": ["experience_based_hiring_type"],
+    },
+    "work-flexibility-type": {
+        "title": "Work Flexibility Type",
+        "model": WorkFlexibilityType,
+        "form": WorkFlexibilityTypeForm,
+        "search_fields": ["work_flexibility_type"],
+    },
+    "job-seniority-level": {
+        "title": "Job Seniority Level",
+        "model": JobSeniorityLevel,
+        "form": JobSeniorityLevelForm,
+        "search_fields": ["job_seniority_level"],
+    },
+    "seniority-label": {
+        "title": "Seniority Label",
+        "model": SeniorityLabel,
+        "form": SeniorityLabelForm,
+        "search_fields": ["seniority_label"],
+    },
+    "specialization-label": {
+        "title": "Specialization Label",
+        "model": SpecializationLabel,
+        "form": SpecializationLabelForm,
+        "search_fields": ["specialization_label"],
+    },
+    "hiring-status": {
+        "title": "Hiring Status",
+        "model": HiringStatus,
+        "form": HiringStatusForm,
+        "search_fields": ["status"],
+    },
+    "core-in-development": {
+        "title": "Core in Development",
+        "model": CoreInDevelopment,
+        "form": CoreInDevelopmentForm,
+        "search_fields": ["name"],
+    },
+    "job-category": {
+        "title": "Job Category",
+        "model": JobCategory,
+        "form": JobCategoryForm,
+        "search_fields": ["name"],
+    },
+}
+
+
+@user_passes_test(
+    is_master_superuser,
+    login_url="master_admin_login"
+)
+@never_cache
+def job_master_crud(request):
+
+    selected_type = (
+        request.POST.get("master_type")
+        if request.method == "POST"
+        else request.GET.get("type", "job-classification")
+    )
+
+    # Validate selected master type
+    if selected_type not in JOB_MASTER_CONFIG:
+        selected_type = "job-classification"
+
+    config = JOB_MASTER_CONFIG[selected_type]
+
+    model = config["model"]
+    form_class = config["form"]
+    page_title = config["title"]
+
+    edit_record = None
+    form = None
+
+    # Handle POST requests
+    if request.method == "POST":
+
+        action = request.POST.get("action")
+
+        if action == "save":
+
+            record_id = request.POST.get("record_id")
+            instance = None
+
+            if record_id:
+                instance = get_object_or_404(
+                    model,
+                    pk=record_id
+                )
+
+            form = form_class(
+                request.POST,
+                instance=instance
+            )
+
+            if form.is_valid():
+
+                form.save()
+
+                messages.success(
+                    request,
+                    f"{page_title} "
+                    f"{'updated' if instance else 'added'} successfully."
+                )
+
+                return redirect(
+                    f"/admin-panel/job-masters/?type={selected_type}"
+                )
+
+            edit_record = instance
+
+        elif action == "delete":
+
+            record_id = request.POST.get("record_id")
+
+            record = get_object_or_404(
+                model,
+                pk=record_id
+            )
+
+            try:
+                record.delete()
+
+                messages.success(
+                    request,
+                    f"{page_title} deleted successfully."
+                )
+
+            except ProtectedError:
+                messages.error(
+                    request,
+                    f"This {page_title} cannot be deleted because it is being used elsewhere."
+                )
+
+            return redirect(
+                f"/admin-panel/job-masters/?type={selected_type}"
+            )
+
+    # Handle GET requests and edit selection
+    else:
+
+        edit_id = request.GET.get("edit")
+
+        if edit_id:
+            edit_record = get_object_or_404(
+                model,
+                pk=edit_id
+            )
+
+        form = (
+            form_class(instance=edit_record)
+            if edit_record
+            else form_class()
+        )
+
+    # Search records
+    records = model.objects.all()
+
+    search_query = (
+        request.POST.get("search", "")
+        if request.method == "POST"
+        else request.GET.get("search", "")
+    ).strip()
+
+    if search_query:
+        search_filter = Q()
+
+        for field in config["search_fields"]:
+            search_filter |= Q(
+                **{f"{field}__icontains": search_query}
+            )
+
+        records = records.filter(search_filter)
+
+    context = {
+        "page_title": page_title,
+        "form": form,
+        "records": records,
+        "edit_record": edit_record,
+        "search_query": search_query,
+        "selected_type": selected_type,
+        "master_types": JOB_MASTER_CONFIG,
+    }
+
+    return render(
+        request,
+        "crud.html",
+        context
+    )
+
+
+@user_passes_test(
+    is_master_superuser,
+    login_url="master_admin_login"
+)
+@never_cache
+def job_crud(request, pk=None):
+
+    edit_record = None
+
+    # Get existing job for editing
+    if pk:
+        edit_record = get_object_or_404(
+            Job,
+            pk=pk
+        )
+
+    # CREATE / UPDATE
+    if request.method == "POST":
+
+        action = request.POST.get("action")
+
+        if action == "save":
+
+            record_id = request.POST.get("record_id")
+
+            instance = None
+
+            if record_id:
+                instance = get_object_or_404(
+                    Job,
+                    pk=record_id
+                )
+
+            form = JobForm(
+                request.POST,
+                instance=instance
+            )
+
+            if form.is_valid():
+
+                job = form.save()
+
+                messages.success(
+                    request,
+                    f"Job '{job.job_title}' "
+                    f"{'updated' if instance else 'created'} successfully."
+                )
+
+                return redirect("job_crud")
+
+            edit_record = instance
+
+        # DELETE
+        elif action == "delete":
+
+            record_id = request.POST.get("record_id")
+
+            job = get_object_or_404(
+                Job,
+                pk=record_id
+            )
+
+            try:
+                job_title = job.job_title
+                job.delete()
+
+                messages.success(
+                    request,
+                    f"Job '{job_title}' deleted successfully."
+                )
+
+            except ProtectedError:
+                messages.error(
+                    request,
+                    "This job cannot be deleted because it is being used by other records."
+                )
+
+            return redirect("job_crud")
+
+    else:
+
+        # EDIT FORM
+        if edit_record:
+            form = JobForm(instance=edit_record)
+        else:
+            form = JobForm()
+
+    # JOB LIST
+    jobs = Job.objects.select_related(
+        "classification",
+        "core_in_development",
+        "job_category",
+        "employment_type",
+        "work_arrangement",
+        "hiring_category",
+        "experience_based_hiring_type",
+        "work_flexibility_type",
+        "job_seniority_level",
+        "seniority_label",
+        "specialization_label",
+        "hiring_status",
+    ).all()
+
+    # SEARCH
+    search_query = request.GET.get("search", "").strip()
+
+    if search_query:
+        jobs = jobs.filter(
+            Q(job_title__icontains=search_query)
+            | Q(experience__icontains=search_query)
+            | Q(location__icontains=search_query)
+            | Q(description__icontains=search_query)
+            | Q(core_in_development__name__icontains=search_query)
+        )
+
+    # STATUS FILTER
+    selected_status = request.GET.get("status", "").strip()
+
+    if selected_status in [
+        Job.JobStatus.ACTIVE,
+        Job.JobStatus.INACTIVE,
+    ]:
+        jobs = jobs.filter(
+            job_status=selected_status
+        )
+
+    context = {
+        "form": form,
+        "jobs": jobs,
+        "edit_record": edit_record,
+        "search_query": search_query,
+        "selected_status": selected_status,
+        "total_jobs": Job.objects.count(),
+        "active_jobs": Job.objects.filter(
+            job_status=Job.JobStatus.ACTIVE
+        ).count(),
+        "inactive_jobs": Job.objects.filter(
+            job_status=Job.JobStatus.INACTIVE
+        ).count(),
+    }
+
+    return render(
+        request,
+        "jobs.html",
+        context
+    )
