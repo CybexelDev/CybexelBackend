@@ -1403,3 +1403,251 @@ def job_crud(request, pk=None):
         "jobs.html",
         context
     )
+
+
+
+
+
+
+
+
+
+from django.contrib.auth import authenticate, login, logout
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
+from django.utils.decorators import method_decorator
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.authtoken.models import Token
+
+# ==========================================
+# GENERATE CSRF TOKEN
+# ==========================================
+
+@ensure_csrf_cookie
+def get_csrf_token(request):
+
+    return JsonResponse({
+        "status": True,
+        "message": "CSRF token generated successfully.",
+        "csrfToken": get_token(request)
+    })
+
+
+
+from django.contrib.auth import authenticate, login, logout
+from django.middleware.csrf import get_token
+from django.views.decorators.csrf import ensure_csrf_cookie
+
+from rest_framework.views import APIView
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.response import Response
+from rest_framework import status
+
+
+class SuperuserSessionLoginAPIView(APIView):
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+
+        username = request.data.get("username")
+        password = request.data.get("password")
+
+        if not username or not password:
+            return Response({
+                "status": False,
+                "message": "Username and password are required."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        user = authenticate(
+            request,
+            username=username,
+            password=password
+        )
+
+        if user is None:
+            return Response({
+                "status": False,
+                "message": "Invalid username or password."
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
+        if not user.is_active:
+            return Response({
+                "status": False,
+                "message": "Your account is inactive."
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        if not user.is_superuser:
+            return Response({
+                "status": False,
+                "message": "Superuser access required."
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        # Create authenticated Django session
+        login(request, user)
+
+        # Session expires after one hour
+        request.session.set_expiry(3600)
+
+        return Response({
+            "status": True,
+            "message": "Superuser login successful.",
+            "data": {
+                "user_id": user.pk,
+                "username": user.username,
+                "is_superuser": user.is_superuser,
+                "is_active": user.is_active,
+                "session_expiry": 3600
+            }
+        }, status=status.HTTP_200_OK)
+
+
+
+from django.contrib.auth import logout
+
+from rest_framework.views import APIView
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework import status
+
+
+class SuperuserSessionLogoutAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+
+        user = request.user
+
+        if not user.is_active or not user.is_superuser:
+            return Response({
+                "status": False,
+                "message": "Superuser access required."
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        # Destroy Django authenticated session
+        logout(request._request)
+
+        return Response({
+            "status": True,
+            "message": "Superuser logged out successfully."
+        }, status=status.HTTP_200_OK)
+
+
+from rest_framework import viewsets
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.permissions import IsAuthenticated
+
+from .permissions import IsActiveSuperuser
+
+from admin_panel.models import (
+    JobClassification,
+    EmploymentType,
+    WorkArrangement,
+    HiringCategory,
+    ExperienceBasedHiringType,
+    WorkFlexibilityType,
+    JobSeniorityLevel,
+    SeniorityLabel,
+    SpecializationLabel,
+    CoreInDevelopment,
+    JobCategory,
+    HiringStatus,
+)
+
+from .serializers import (
+    JobClassificationSerializer,
+    EmploymentTypeSerializer,
+    WorkArrangementSerializer,
+    HiringCategorySerializer,
+    ExperienceBasedHiringTypeSerializer,
+    WorkFlexibilityTypeSerializer,
+    JobSeniorityLevelSerializer,
+    SeniorityLabelSerializer,
+    SpecializationLabelSerializer,
+    CoreInDevelopmentSerializer,
+    JobCategorySerializer,
+    HiringStatusSerializer,
+)
+
+
+class BaseMasterDataViewSet(viewsets.ModelViewSet):
+
+    authentication_classes = [SessionAuthentication]
+
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveSuperuser
+    ]
+
+
+class JobClassificationViewSet(BaseMasterDataViewSet):
+    queryset = JobClassification.objects.all()
+    serializer_class = JobClassificationSerializer
+
+
+class EmploymentTypeViewSet(BaseMasterDataViewSet):
+    queryset = EmploymentType.objects.all()
+    serializer_class = EmploymentTypeSerializer
+
+
+class WorkArrangementViewSet(BaseMasterDataViewSet):
+    queryset = WorkArrangement.objects.all()
+    serializer_class = WorkArrangementSerializer
+
+
+class HiringCategoryViewSet(BaseMasterDataViewSet):
+    queryset = HiringCategory.objects.all()
+    serializer_class = HiringCategorySerializer
+
+
+class ExperienceBasedHiringTypeViewSet(BaseMasterDataViewSet):
+    queryset = ExperienceBasedHiringType.objects.all()
+    serializer_class = ExperienceBasedHiringTypeSerializer
+
+
+class WorkFlexibilityTypeViewSet(BaseMasterDataViewSet):
+    queryset = WorkFlexibilityType.objects.all()
+    serializer_class = WorkFlexibilityTypeSerializer
+
+
+class JobSeniorityLevelViewSet(BaseMasterDataViewSet):
+    queryset = JobSeniorityLevel.objects.all()
+    serializer_class = JobSeniorityLevelSerializer
+
+
+class SeniorityLabelViewSet(BaseMasterDataViewSet):
+    queryset = SeniorityLabel.objects.all()
+    serializer_class = SeniorityLabelSerializer
+
+
+class SpecializationLabelViewSet(BaseMasterDataViewSet):
+    queryset = SpecializationLabel.objects.all()
+    serializer_class = SpecializationLabelSerializer
+
+
+class CoreInDevelopmentViewSet(BaseMasterDataViewSet):
+    queryset = CoreInDevelopment.objects.all()
+    serializer_class = CoreInDevelopmentSerializer
+
+
+class JobCategoryViewSet(BaseMasterDataViewSet):
+    queryset = JobCategory.objects.all()
+    serializer_class = JobCategorySerializer
+
+
+class HiringStatusViewSet(BaseMasterDataViewSet):
+    queryset = HiringStatus.objects.all()
+    serializer_class = HiringStatusSerializer
+
