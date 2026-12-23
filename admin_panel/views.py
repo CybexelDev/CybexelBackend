@@ -1450,7 +1450,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework import status
-
+from django.db import transaction
 
 class SuperuserSessionLoginAPIView(APIView):
 
@@ -1566,20 +1566,7 @@ from admin_panel.models import (
     HiringStatus,
 )
 
-from .serializers import (
-    JobClassificationSerializer,
-    EmploymentTypeSerializer,
-    WorkArrangementSerializer,
-    HiringCategorySerializer,
-    ExperienceBasedHiringTypeSerializer,
-    WorkFlexibilityTypeSerializer,
-    JobSeniorityLevelSerializer,
-    SeniorityLabelSerializer,
-    SpecializationLabelSerializer,
-    CoreInDevelopmentSerializer,
-    JobCategorySerializer,
-    HiringStatusSerializer,
-)
+from .serializers import *
 
 
 class BaseMasterDataViewSet(viewsets.ModelViewSet):
@@ -1651,3 +1638,684 @@ class HiringStatusViewSet(BaseMasterDataViewSet):
     queryset = HiringStatus.objects.all()
     serializer_class = HiringStatusSerializer
 
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
+
+from .models import Job
+from .serializers import JobSerializer
+from .permissions import IsActiveSuperuser
+
+
+class JobListCreateAPIView(APIView):
+
+    authentication_classes = [
+        SessionAuthentication,
+    ]
+
+    permission_classes = [
+        IsActiveSuperuser,
+    ]
+
+    def get(self, request):
+
+        jobs = Job.objects.select_related(
+            "classification",
+            "core_in_development",
+            "job_category",
+            "employment_type",
+            "work_arrangement",
+            "hiring_category",
+            "experience_based_hiring_type",
+            "work_flexibility_type",
+            "job_seniority_level",
+            "seniority_label",
+            "specialization_label",
+            "hiring_status",
+        ).order_by("-created_at")
+
+        serializer = JobSerializer(
+            jobs,
+            many=True
+        )
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+    def post(self, request):
+
+        serializer = JobSerializer(
+            data=request.data
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                serializer.data,
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+class JobDetailAPIView(APIView):
+
+    authentication_classes = [
+        SessionAuthentication,
+    ]
+
+    permission_classes = [
+        IsActiveSuperuser,
+    ]
+
+    def get_object(self, pk):
+
+        try:
+            return Job.objects.select_related(
+                "classification",
+                "core_in_development",
+                "job_category",
+                "employment_type",
+                "work_arrangement",
+                "hiring_category",
+                "experience_based_hiring_type",
+                "work_flexibility_type",
+                "job_seniority_level",
+                "seniority_label",
+                "specialization_label",
+                "hiring_status",
+            ).get(id=pk)
+
+        except Job.DoesNotExist:
+            return None
+
+    def get(self, request, pk):
+
+        job = self.get_object(pk)
+
+        if job is None:
+            return Response(
+                {"message": "Job not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = JobSerializer(job)
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+    def put(self, request, pk):
+
+        job = self.get_object(pk)
+
+        if job is None:
+            return Response(
+                {"message": "Job not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = JobSerializer(
+            job,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                serializer.data,
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    def patch(self, request, pk):
+
+        job = self.get_object(pk)
+
+        if job is None:
+            return Response(
+                {"message": "Job not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = JobSerializer(
+            job,
+            data=request.data,
+            partial=True
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                serializer.data,
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    def delete(self, request, pk):
+
+        job = self.get_object(pk)
+
+        if job is None:
+            return Response(
+                {"message": "Job not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        job.delete()
+
+        return Response(
+            {"message": "Job deleted successfully."},
+            status=status.HTTP_200_OK
+        )
+
+
+class CandidateProfileListAPIView(APIView):
+
+    authentication_classes = [
+        SessionAuthentication,
+    ]
+
+    permission_classes = [
+        IsActiveSuperuser,
+    ]
+
+    def get(self, request):
+
+        candidates = CandidateProfile.objects.all().order_by(
+            "-created_at"
+        )
+
+        serializer = CandidateProfileSerializer(
+            candidates,
+            many=True,
+            context={
+                "request": request
+            }
+        )
+
+        return Response(
+            {
+                "message": "Candidate profiles retrieved successfully.",
+                "count": candidates.count(),
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+# ==========================================
+# CANDIDATE RETRIEVE / VISIT API
+# ==========================================
+
+class CandidateProfileDetailAPIView(APIView):
+
+    authentication_classes = [
+        SessionAuthentication,
+    ]
+
+    permission_classes = [
+        IsActiveSuperuser,
+    ]
+
+    def get_object(self, pk):
+
+        try:
+            return CandidateProfile.objects.get(
+                id=pk
+            )
+
+        except CandidateProfile.DoesNotExist:
+            return None
+
+    def get(self, request, pk):
+
+        candidate = self.get_object(pk)
+
+        if candidate is None:
+
+            return Response(
+                {
+                    "message": "Candidate profile not found."
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = CandidateProfileSerializer(
+            candidate,
+            context={
+                "request": request
+            }
+        )
+
+        return Response(
+            {
+                "message": "Candidate profile retrieved successfully.",
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+# ==========================================
+# CANDIDATE DELETE API
+# ==========================================
+
+class CandidateProfileDeleteAPIView(APIView):
+
+    authentication_classes = [
+        SessionAuthentication,
+    ]
+
+    permission_classes = [
+        IsActiveSuperuser,
+    ]
+
+    def delete(self, request, pk):
+
+        try:
+
+            candidate = CandidateProfile.objects.get(
+                id=pk
+            )
+
+        except CandidateProfile.DoesNotExist:
+
+            return Response(
+                {
+                    "message": "Candidate profile not found."
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        candidate_name = candidate.name
+
+        # Get resume storage information before deleting the model.
+        resume = candidate.resume
+
+        resume_name = (
+            resume.name
+            if resume and resume.name
+            else None
+        )
+
+        resume_storage = (
+            resume.storage
+            if resume_name
+            else None
+        )
+
+        # Delete candidate record.
+        candidate.delete()
+
+        # Delete resume file only after successful database deletion.
+        if resume_name:
+
+            transaction.on_commit(
+                lambda name=resume_name, storage=resume_storage: (
+                    storage.delete(name)
+                )
+            )
+
+        return Response(
+            {
+                "message": "Candidate profile deleted successfully.",
+                "candidate_name": candidate_name,
+                "candidate_id": str(pk)
+            },
+            status=status.HTTP_200_OK
+        )
+
+class BlogListCreateAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsActiveSuperuser]
+
+    # GET - List all blogs
+    def get(self, request):
+
+        blogs = Blog.objects.all().order_by("-date_of_add")
+
+        serializer = BlogSerializer(blogs, many=True)
+
+        return Response(
+            {
+                "message": "Blogs retrieved successfully.",
+                "count": blogs.count(),
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+    # POST - Create a new blog
+    def post(self, request):
+
+        serializer = BlogSerializer(data=request.data)
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Blog created successfully.",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            {
+                "message": "Blog creation failed.",
+                "errors": serializer.errors
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+# =====================================================
+# BLOG RETRIEVE, UPDATE AND DELETE
+# =====================================================
+
+class BlogDetailAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsActiveSuperuser]
+
+    def get_object(self, pk):
+
+        return get_object_or_404(Blog, id=pk)
+
+    # GET - Retrieve a single blog
+    def get(self, request, pk):
+
+        blog = self.get_object(pk)
+
+        serializer = BlogSerializer(blog)
+
+        return Response(
+            {
+                "message": "Blog retrieved successfully.",
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+    # PUT - Complete update
+    def put(self, request, pk):
+
+        blog = self.get_object(pk)
+
+        serializer = BlogSerializer(
+            blog,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Blog updated successfully.",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            {
+                "message": "Blog update failed.",
+                "errors": serializer.errors
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # PATCH - Partial update
+    def patch(self, request, pk):
+
+        blog = self.get_object(pk)
+
+        serializer = BlogSerializer(
+            blog,
+            data=request.data,
+            partial=True
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Blog partially updated successfully.",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            {
+                "message": "Blog update failed.",
+                "errors": serializer.errors
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # DELETE - Delete a blog
+    def delete(self, request, pk):
+
+        blog = self.get_object(pk)
+
+        blog_title = blog.header
+        blog_id = str(blog.id)
+
+        blog.delete()
+
+        return Response(
+            {
+                "message": "Blog deleted successfully.",
+                "blog_id": blog_id,
+                "blog_title": blog_title
+            },
+            status=status.HTTP_200_OK
+        )
+
+class ContactListAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsActiveSuperuser]
+
+    # GET - Retrieve all contacts
+    def get(self, request):
+
+        contacts = Contact.objects.all().order_by("-id")
+
+        serializer = ContactSerializer(
+            contacts,
+            many=True
+        )
+
+        return Response(
+            {
+                "message": "Contacts retrieved successfully.",
+                "count": contacts.count(),
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+# =====================================================
+# CONTACT DETAIL API
+# =====================================================
+
+class ContactDetailAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsActiveSuperuser]
+
+    def get_object(self, pk):
+
+        return get_object_or_404(Contact, id=pk)
+
+    # GET - Retrieve a single contact
+    def get(self, request, pk):
+
+        contact = self.get_object(pk)
+
+        serializer = ContactSerializer(contact)
+
+        return Response(
+            {
+                "message": "Contact retrieved successfully.",
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+# =====================================================
+# CONTACT DELETE API
+# =====================================================
+
+class ContactDeleteAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsActiveSuperuser]
+
+    # DELETE - Delete a contact
+    def delete(self, request, pk):
+
+        contact = get_object_or_404(Contact, id=pk)
+
+        contact_id = str(contact.id)
+        contact_name = contact.name
+        contact_email = contact.email
+
+        contact.delete()
+
+        return Response(
+            {
+                "message": "Contact deleted successfully.",
+                "data": {
+                    "id": contact_id,
+                    "name": contact_name,
+                    "email": contact_email
+                }
+            },
+            status=status.HTTP_200_OK
+        )
+
+class NewsletterSubscriptionListAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsActiveSuperuser]
+
+    # GET - Retrieve all newsletter subscriptions
+    def get(self, request):
+
+        subscriptions = NewsletterSubscription.objects.all().order_by(
+            "-created_at"
+        )
+
+        serializer = NewsletterSubscriptionSerializer(
+            subscriptions,
+            many=True
+        )
+
+        return Response(
+            {
+                "message": "Newsletter subscriptions retrieved successfully.",
+                "count": subscriptions.count(),
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+# =====================================================
+# NEWSLETTER SUBSCRIPTION DETAIL API
+# =====================================================
+
+class NewsletterSubscriptionDetailAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsActiveSuperuser]
+
+    def get_object(self, pk):
+
+        return get_object_or_404(
+            NewsletterSubscription,
+            id=pk
+        )
+
+    # GET - Retrieve a single newsletter subscription
+    def get(self, request, pk):
+
+        subscription = self.get_object(pk)
+
+        serializer = NewsletterSubscriptionSerializer(subscription)
+
+        return Response(
+            {
+                "message": "Newsletter subscription retrieved successfully.",
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+# =====================================================
+# NEWSLETTER SUBSCRIPTION DELETE API
+# =====================================================
+
+class NewsletterSubscriptionDeleteAPIView(APIView):
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsActiveSuperuser]
+
+    # DELETE - Delete a newsletter subscription
+    def delete(self, request, pk):
+
+        subscription = get_object_or_404(
+            NewsletterSubscription,
+            id=pk
+        )
+
+        subscription_id = str(subscription.id)
+        subscription_email = subscription.email
+
+        subscription.delete()
+
+        return Response(
+            {
+                "message": "Newsletter subscription deleted successfully.",
+                "data": {
+                    "id": subscription_id,
+                    "email": subscription_email
+                }
+            },
+            status=status.HTTP_200_OK
+        )   
