@@ -15,7 +15,7 @@ from django.core.validators import (
     validate_email,
     validate_slug,
 )
-
+from cloudinary.models import CloudinaryField
 
 from .resume_utils import process_resume
 
@@ -423,7 +423,11 @@ class Job(models.Model):
         default=JobStatus.ACTIVE,
         verbose_name="Job Status"
     )
-
+    # Soft Delete
+    is_deleted = models.BooleanField(
+        default=False,
+        verbose_name="Soft Deleted"
+    )
     # Timestamps
     created_at = models.DateTimeField(
         auto_now_add=True
@@ -438,6 +442,12 @@ class Job(models.Model):
         verbose_name = "Job"
         verbose_name_plural = "Jobs"
         ordering = ["-created_at"]
+    def delete(self, using=None, keep_parents=False):
+        self.is_deleted = True
+        self.save(
+            using=using,
+            update_fields=["is_deleted", "updated_at"]
+        )
 
     def __str__(self):
         return self.job_title
@@ -594,6 +604,10 @@ class CandidateProfile(models.Model):
         null=True,
         verbose_name="Behance Gallery URL"
     )
+    is_deleted = models.BooleanField(
+        default=False,
+        verbose_name="Soft Deleted"
+    )
 
     created_at = models.DateTimeField(
         auto_now_add=True
@@ -611,6 +625,15 @@ class CandidateProfile(models.Model):
 
     def __str__(self):
         return self.name
+
+    def delete(self, using=None, keep_parents=False):
+
+        self.is_deleted = True
+
+        self.save(
+            using=using,
+            update_fields=["is_deleted", "updated_at"]
+        )
 
     def save(self, *args, **kwargs):
 
@@ -655,6 +678,13 @@ class Blog(models.Model):
         ],
         verbose_name="Blog Content"
     )
+    image = CloudinaryField(
+        folder="blog_images",
+        resource_type="image",
+        blank=True,
+        null=True,
+        verbose_name="Blog Image"
+    )
 
     date_of_add = models.DateField(
         auto_now_add=True,
@@ -694,6 +724,10 @@ class Contact(models.Model):
         max_length=255,
         verbose_name="Subject"
     )
+    is_deleted = models.BooleanField(
+        default=False,
+        verbose_name="Soft Deleted"
+    )
 
     class Meta:
         db_table = "contact"
@@ -703,6 +737,13 @@ class Contact(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.subject}"
+    
+    def delete(self, using=None, keep_parents=False):
+        self.is_deleted = True
+        self.save(
+            using=using,
+            update_fields=["is_deleted"]
+        )
 
 class NewsletterSubscription(models.Model):
 
@@ -714,8 +755,11 @@ class NewsletterSubscription(models.Model):
 
     email = models.EmailField(
         max_length=254,
-        unique=True,
         verbose_name="Email Address"
+    )
+    is_deleted = models.BooleanField(
+        default=False,
+        verbose_name="Soft Deleted"
     )
 
     created_at = models.DateTimeField(
@@ -728,5 +772,20 @@ class NewsletterSubscription(models.Model):
         verbose_name_plural = "Newsletter Subscriptions"
         ordering = ["-created_at"]
 
+        constraints = [
+            models.UniqueConstraint(
+                fields=["email"],
+                condition=models.Q(is_deleted=False),
+                name="unique_active_newsletter_email"
+            )
+        ]
+
     def __str__(self):
         return self.email
+
+    def delete(self, using=None, keep_parents=False):
+        self.is_deleted = True
+        self.save(
+            using=using,
+            update_fields=["is_deleted"]
+        )

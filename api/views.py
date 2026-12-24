@@ -168,7 +168,10 @@ class ContactCreateAPIView(generics.CreateAPIView):
 
 class NewsletterSubscriptionAPIView(generics.CreateAPIView):
 
-    queryset = NewsletterSubscription.objects.all()
+    queryset = NewsletterSubscription.objects.filter(
+        is_deleted=False
+    )
+
     serializer_class = NewsletterSubscriptionSerializer
     permission_classes = [AllowAny]
 
@@ -185,7 +188,7 @@ class NewsletterSubscriptionAPIView(generics.CreateAPIView):
                 "status": True,
                 "message": "Newsletter subscribed successfully.",
                 "data": {
-                    "id": subscription.id,
+                    "id": str(subscription.id),
                     "email": subscription.email
                 }
             },

@@ -3,12 +3,9 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
-
 from io import BytesIO
-
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-
 from .validators import MAX_RESUME_SIZE
 
 

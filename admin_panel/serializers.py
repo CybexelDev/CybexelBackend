@@ -187,16 +187,49 @@ class CandidateProfileSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+from .utils import compress_blog_image
+
+
 class BlogSerializer(serializers.ModelSerializer):
+
+    image = serializers.ImageField(
+        required=False,
+        allow_null=True
+    )
 
     class Meta:
         model = Blog
-        fields = "__all__"
-
-        read_only_fields = [
+        fields = [
             "id",
-            "date_of_add",
+            "header",
+            "blog_header",
+            "blog_paragraph",
+            "image",
+            "date_of_add"
         ]
+
+        read_only_fields = ["id", "date_of_add"]
+
+    def validate_image(self, value):
+
+        if value:
+            return compress_blog_image(value)
+
+        return value
+
+    def to_representation(self, instance):
+
+        data = super().to_representation(instance)
+
+        if instance.image:
+            data["image"] = instance.image.build_url(
+                transformation=[
+                    {"quality": "auto:good"},
+                    {"fetch_format": "webp"}
+                ]
+            )
+
+        return data
 
 class ContactSerializer(serializers.ModelSerializer):
 

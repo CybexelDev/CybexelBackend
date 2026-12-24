@@ -174,6 +174,11 @@ class CandidateProfileSerializer(serializers.ModelSerializer):
 
 class BlogSerializer(serializers.ModelSerializer):
 
+    image = serializers.ImageField(
+        required=False,
+        allow_null=True
+    )
+
     class Meta:
         model = Blog
         fields = [
@@ -181,6 +186,7 @@ class BlogSerializer(serializers.ModelSerializer):
             "header",
             "blog_header",
             "blog_paragraph",
+            "image",
             "date_of_add"
         ]
 
@@ -221,16 +227,23 @@ class NewsletterSubscriptionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = NewsletterSubscription
-        fields = ["id", "email"]
-        read_only_fields = ["id"]
+        fields = [
+            "id",
+            "email",
+            "created_at"
+        ]
+        read_only_fields = ["id", "created_at"]
 
     def validate_email(self, value):
 
-        value = value.strip().lower()
+        existing_subscription = NewsletterSubscription.objects.filter(
+            email=value,
+            is_deleted=False
+        ).exists()
 
-        if NewsletterSubscription.objects.filter(email__iexact=value).exists():
+        if existing_subscription:
             raise serializers.ValidationError(
-                "Email already exists."
+                "This email is already subscribed to the newsletter."
             )
 
         return value
