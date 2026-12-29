@@ -128,17 +128,17 @@ urlpatterns = [
         name="job_master_crud"
     ),
 
-    # path(
-    #     "jobs/",
-    #     views.job_crud,
-    #     name="job_crud"
-    # ),
+    path(
+        "job/",
+        views.job_crud,
+        name="job_crud"
+    ),
 
-    # path(
-    #     "jobs/<uuid:pk>/",
-    #     views.job_crud,
-    #     name="job_edit"
-    # ),
+    path(
+        "job/<uuid:pk>/",
+        views.job_crud,
+        name="job_edit"
+    ),
 
     # --------------------------------------
     # SUPERUSER SESSION AUTHENTICATION APIs

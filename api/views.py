@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.parsers import MultiPartParser, FormParser
 from admin_panel.models import *
 from .serializers import *
-
+from .email_utils import send_contact_notification, send_candidate_notification
 
 class JobAPIView(APIView):
 
@@ -113,7 +113,7 @@ class CandidateProfileCreateAPIView(APIView):
         if serializer.is_valid():
 
             candidate = serializer.save()
-
+            send_candidate_notification(candidate)
             return Response(
                 {
                     "status": True,
@@ -156,7 +156,7 @@ class ContactCreateAPIView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         contact = serializer.save()
-
+        send_contact_notification(contact)
         return Response(
             {
                 "status": True,
