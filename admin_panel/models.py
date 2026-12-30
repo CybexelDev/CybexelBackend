@@ -3,7 +3,7 @@ from django.db import models
 import uuid
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-
+from cloudinary_storage.storage import RawMediaCloudinaryStorage
 from .validators import (
     validate_required_text,
     validate_safe_text,
@@ -529,6 +529,7 @@ class CandidateProfile(models.Model):
 
     resume = models.FileField(
         upload_to="candidate_resumes/",
+        storage=RawMediaCloudinaryStorage(),
         validators=[
             validate_resume_file
         ],

@@ -178,6 +178,10 @@ class BlogSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True
     )
+    date_of_add = serializers.DateField(
+        format="%B %d, %Y",
+        read_only=True
+    )
 
     class Meta:
         model = Blog
